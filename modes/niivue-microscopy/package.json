@@ -1,0 +1,37 @@
+{
+  "name": "@ohif/mode-niivue-microscopy",
+  "version": "3.14.0-beta.70",
+  "description": "NiiVue stub route for the OHIF D7 microscopy (M3) demo (declared gap until its milestone)",
+  "author": "OHIF",
+  "license": "MIT",
+  "repository": "OHIF/Viewers",
+  "main": "dist/ohif-mode-niivue-microscopy.js",
+  "module": "src/index.ts",
+  "engines": {
+    "node": ">=24"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "peerDependencies": {
+    "@ohif/core": "workspace:*",
+    "@ohif/extension-cornerstone": "workspace:*",
+    "@ohif/extension-cornerstone-dicom-rt": "workspace:*",
+    "@ohif/extension-cornerstone-dicom-seg": "workspace:*",
+    "@ohif/extension-cornerstone-dicom-sr": "workspace:*",
+    "@ohif/extension-default": "workspace:*",
+    "@ohif/extension-dicom-pdf": "workspace:*",
+    "@ohif/extension-dicom-video": "workspace:*",
+    "@ohif/mode-basic": "workspace:*"
+  },
+  "dependencies": {
+    "@ohif/mode-niivue-viewer": "workspace:*"
+  },
+  "keywords": [
+    "ohif-mode"
+  ]
+}

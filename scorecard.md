@@ -1,0 +1,202 @@
+# Scorecard
+
+States: `not started`, `in progress`, `blocked`, `pass`, `approved exception`. Tier: C = core, L = long tail. Evidence paths are relative to `e2e/out/` unless absolute. Common rows are tested on `/niivue-viewer` (D3 study); the S rows are per-route smoke checks.
+
+## M0 baseline (2026-11-15, `e2e/baseline.sh` → `baseline.jsonl`, side-by-side `index.html`)
+
+Offline, fresh browser context, all non-local requests blocked. "Problems" = console errors, page errors, HTTP ≥400 (except nv-ohif's by-design RetrieveInstance 403 probe), failed/external requests, visible error overlays.
+
+| URL | Problems | Observation |
+|---|---|---|
+| cs-D1 `/viewer` | 0 | MPRAGE stack opens at slice 1 (noise outside head; valid). SEG listed, not hydrated |
+| cs-D1-seg `/segmentation` | 0 | Labelmap tools panel; same slice-1 view |
+| cs-D2 `/dynamic-volume` | 6 | OHIF's own React warning (`aria-describedby` on Fragment); reference-side baseline failure, not suppressed |
+| cs-D3 `/viewer` | 0 | Scout (S:1) hung by default |
+| cs-D4 `/viewer` | 0 | CT slice 1/262 (table only; valid), RTSTRUCT listed |
+| cs-D5 MPR+3D | 0 | 2x2 axial / 3D bone / coronal / sagittal |
+| cs-D6 `/tmtv` | 0 | 3x4 stage with MIP |
+| cs-D7 `/microscopy` | 0 | Slide + overview map |
+| nv-D1 `/niivue-viewer` | 0 | MPRAGE multiplanar renders; SEG not loadable (gap X4) |
+| nv-D2 | 0 | CT shown, 4D PT not hung (no route; gap M7) |
+| nv-D3 | 0 | Scout hung → black viewport (C01 gap); Body 3.0 CE renders MPR + 3D (`nv-D3-body.png`); window washed out (C05 gap) |
+| nv-D4 | 0 | CT renders MPR + 3D; RTSTRUCT not loadable (gap X5) |
+| nv-D5 | 1 | `No protocol niivueMprAnd3D found` (gap M1) |
+| nv-D6 | 0 | CT scout shown; no TMTV route (gap M6) |
+| nv-D7 | 0 | Slide renders via NVSlide; no overview map (D7-02 gap) |
+
+Re-run after audit (integration 89c8b926): all 16 URLs incl. declared-gap stub routes `/niivue-segmentation` (M8), `/niivue-dynamic` (M7), `/niivue-tmtv` (M6), `/niivue-microscopy` (M3) load the generic NiiVue viewer; 15 ok + declared cs-D2; 0 server misses. Mirror verified: 85,644 entries, 0 checksum mismatches. Data limitation: D7 SOP …1640839140973.7.0 frame 7636 is a 403 upstream too (replayed as 403).
+
+## Common (`/viewer` vs `/niivue-viewer`, D3 study)
+
+| ID | Tier | Action → expected | M | State | Evidence | Blocker/approval |
+|---|---|---|---|---|---|---|
+| C01 | C | Default HP hangs 1x1, series list shows all series, drag a thumbnail → viewport loads it | M1 | not started | | |
+| C02 | C | Zoom tool drag zooms | M1 | not started | | |
+| C03 | C | Pan tool drag pans | M1 | not started | | |
+| C04 | C | TrackballRotate rotates 3D viewport | M1 | not started | | |
+| C05 | C | WindowLevel drag changes VOI; W/L presets 1–5 hotkeys | M1 | in progress | Initial window = DICOM WC/WW (W400/L40 = cs). Drag direction now matches cs (down raises level); gain ~11 vs cs ~9 HU/px for 140 px (`nv-D5-wl.png` W1940/L1470 vs `cs-D5-wl.png` W1674/L1223): NiiVue uses the full range, cs the middle-slice range. Presets 1–5 hotkeys untested | mono `ohif/display-defaults`, `ohif/cornerstone-windowing` (R2), core `ohif/windowing-step` (R3) |
+| C06 | C | Capture downloads image of viewport | M1 | not started | | |
+| C07 | C | Layout selector changes grid (1x1, 1x2, 2x2, MPR) | M1 | not started | | |
+| C08 | C | Crosshairs: click moves linked viewports, reference lines shown | M1 | not started | | |
+| C09 | C | Reset restores view | M1 | not started | | |
+| C10 | C | Rotate right / flip horizontal (r, l, h, v hotkeys) | M1 | not started | | |
+| C11 | C | ImageSliceSync syncs slices across viewports | M1 | not started | | |
+| C12 | C | ReferenceLines toggle | M1 | not started | | |
+| C13 | C | StackScroll drag + wheel + up/down/home/end scroll slices | M1 | not started | | |
+| C14 | C | Invert (i) | M1 | not started | | |
+| C15 | C | Probe shows value at point (HU) | M2 | not started | | |
+| C16 | C | Cine (c) plays slices | M1 | not started | | |
+| C17 | C | Magnify | M1 | not started | | |
+| C18 | C | TagBrowser shows DICOM tags of displayed series | M1 | not started | | |
+| C19 | C | Orientation menu (axial/sagittal/coronal/acquisition) | M1 | not started | | |
+| C20 | C | Data overlay menu (overlay a second series) | M1 | not started | | |
+| C21 | C | Corner W/L menu, colorbar, opacity, threshold menus | M1 | not started | | |
+| C22 | C | Viewport overlay text (patient/series/slice/W/L corners) | M1 | not started | | |
+| C23 | C | Length measure → panel row with mm | M2 | not started | | |
+| C24 | C | Bidirectional → long/short axis mm | M2 | not started | | |
+| C25 | C | ArrowAnnotate with label | M2 | not started | | |
+| C26 | C | EllipticalROI → area + stats | M2 | not started | | |
+| C27 | C | RectangleROI → area + stats | M2 | not started | | |
+| C28 | C | CircleROI → area + stats | M2 | not started | | |
+| C29 | C | PlanarFreehandROI → area + stats | M2 | not started | | |
+| C30 | C | SplineROI → area + stats | M2 | not started | | |
+| C31 | C | LivewireContour → area + stats | M2 | not started | | |
+| C32 | C | Angle | M2 | not started | | |
+| C33 | C | Undo/redo (ctrl+z/y) and backspace delete annotation | M2 | not started | | |
+| C34 | L | CobbAngle | M2 | not started | | |
+| C35 | L | CalibrationLine | M2 | not started | | |
+| C36 | L | AdvancedMagnify | M1 | not started | | |
+| C37 | L | WindowLevelRegion | M1 | not started | | |
+| C38 | L | ImageOverlayViewer (DICOM overlay planes) | M1 | not started | | |
+| C39 | L | SegmentLabelTool (hover shows segment label) | M8 | not started | | |
+| C40 | C | Brush hotkeys `[` `]` size, e/b tool, a add segment | M8 | not started | | |
+| C41 | C | 2D orientation convention matches OHIF (radiological: patient right on screen left; NiiVue draws neurological, "L" on left in `nv-D5.png`) | M1 | pass | `nv-D5.png` vs `cs-D5.png`: axial/coronal R on screen left, sagittal A on left | mono `ohif/display-defaults` ba7eb7c3 (R2) |
+
+## Route smoke checks (toolbar loads, W/L, scroll, zoom, zero console errors)
+
+| ID | Tier | Route | M | State | Evidence | Blocker/approval |
+|---|---|---|---|---|---|---|
+| S1 | C | `/niivue-viewer` D1 | M4 | not started | | |
+| S2 | C | `/niivue-segmentation` D1 | M8 | not started | | |
+| S3 | C | `/niivue-dynamic` D2 | M7 | not started | | |
+| S4 | C | `/niivue-viewer` D4 | M5 | not started | | |
+| S5 | C | `/niivue-viewer?hangingprotocolId=niivueMprAnd3D` D5 | M1 | not started | | |
+| S6 | C | `/niivue-tmtv` D6 | M6 | not started | | |
+| S7 | C | `/niivue-microscopy` D7 | M3 | not started | | |
+
+## D1 Labelmap Segmentations
+
+| ID | Tier | Action → expected | M | State | Evidence | Blocker/approval |
+|---|---|---|---|---|---|---|
+| D1-01 | C | Opening SEG prompts hydrate; accept → 43 segments overlaid on MR | M4 | not started | | |
+| D1-02 | C | Geometry: label voxels align to referenced MR SOP instances (numeric check) | M4 | not started | | |
+| D1-03 | C | Overlapping segments preserved (no silent exclusive merge) | M4 | not started | | |
+| D1-04 | C | Panel: segment visibility toggle; segmentation visibility toggle | M4 | not started | | |
+| D1-05 | C | Panel: lock segment | M4 | not started | | |
+| D1-06 | C | Panel: click segment jumps to it | M4 | not started | | |
+| D1-07 | C | Panel: Fill / Outline / Fill & Outline, fill alpha active/inactive, outline width | M4 | not started | | |
+| D1-08 | C | Panel: segment colour shown and editable; rename; delete; collapsed/expanded table | M4 | not started | | |
+| D1-09 | C | Segment statistics shown | M4 | not started | | |
+| D1-10 | C | Save → CSV report (values match panel) | M8 | not started | | |
+| D1-11 | C | Save → DICOM SEG round-trip (exact NiiVue→NiiVue; Dice ≥ 0.99 in cornerstone) | M8 | not started | | |
+| D1-12 | C | Save → DICOM RTSS round-trip | M8 | not started | | |
+| D1-13 | C | `/segmentation`: 2x2 mnGrid HP | M8 | not started | | |
+| D1-14 | C | Create new segmentation; add segment | M8 | not started | | |
+| D1-15 | C | Brush (circle/sphere), Eraser | M8 | not started | | |
+| D1-16 | C | Threshold brush (circle/sphere, dynamic/range) | M8 | not started | | |
+| D1-17 | C | Scissors: circle, sphere, rectangle | M8 | not started | | |
+| D1-18 | C | InterpolateLabelmap | M8 | not started | | |
+| D1-19 | C | SegmentBidirectional | M8 | not started | | |
+| D1-20 | C | LabelMapEditWithContour | M8 | not started | | |
+| D1-21 | C | Contour tools: freehand, spline, livewire (+ interpolate option) | M8 | not started | | |
+| D1-22 | L | SculptorTool | M8 | not started | | |
+| D1-23 | L | LogicalContourOperations, SmoothContours, SimplifyContours | M8 | not started | | |
+| D1-24 | C | Undo/redo of edits | M8 | not started | | |
+| D1-25 | L | ClickSegment | M8 | approved exception | | Pre-approved 2026-11-15 (AI-assisted) |
+| D1-26 | L | MarkerLabelmap | M8 | approved exception | | Pre-approved 2026-11-15 (AI-assisted) |
+| D1-27 | L | LabelmapSlicePropagation | M8 | approved exception | | Pre-approved 2026-11-15 (AI-assisted) |
+| D1-28 | C | STOW: saved SEG/RTSS/SR persist across server restart, listed via QIDO | M8 | not started | | |
+
+## D2 4D dynamic
+
+| ID | Tier | Action → expected | M | State | Evidence | Blocker/approval |
+|---|---|---|---|---|---|---|
+| D2-01 | C | 4D PT loads (all frames), cine auto-plays 24 fps | M7 | not started | | |
+| D2-02 | C | Frame selector, fps 1–50, play/pause | M7 | not started | | |
+| D2-03 | C | Step dataPreparation: 1x3 PT axial/sagittal/coronal | M7 | not started | | |
+| D2-04 | C | Step registration: 3x3 fusion/CT/PT rows | M7 | not started | | |
+| D2-05 | C | PT MIP `2hot` opacity ramp; fusion CT+PT 0.8 | M7 | not started | | |
+| D2-06 | C | Sync: camera per orientation; VOI groups ct/pt/fusion | M7 | not started | | |
+| D2-07 | C | Primary toolbar (Length, Bidirectional, Arrow, Ellipse, Zoom, W/L, Crosshairs, Pan) | M7 | not started | | |
+| D2-08 | C | Step roiQuantification: 1x3 fusion + Brush/Eraser/Threshold + RectangleROIStartEndThreshold | M10 | not started | | |
+| D2-09 | C | Step kineticAnalysis: 3 fusion + chart; TAC per segment within 1% of OHIF | M10 | not started | | |
+| D2-10 | C | Computed SUM/AVERAGE/SUBTRACT over frame range; voxel error < 1e-3 rel; 4D/Computed toggle | M10 | not started | | |
+| D2-11 | C | CSV export: Time Data, ROIStats | M10 | not started | | |
+| D2-12 | C | Peak memory + timings recorded for 9400-instance PT | M7 | not started | | |
+
+## D3 Measurement tracking
+
+| ID | Tier | Action → expected | M | State | Evidence | Blocker/approval |
+|---|---|---|---|---|---|---|
+| D3-01 | C | First measurement prompts track (Yes / No / Don't ask) | M2 | not started | | |
+| D3-02 | C | Tracked series list marks tracked series | M2 | not started | | |
+| D3-03 | C | Track new series / new study prompts | M2 | not started | | |
+| D3-04 | C | Measurement label prompt and edit label | M2 | not started | | |
+| D3-05 | C | Panel CSV export (values match) | M2 | not started | | |
+| D3-06 | C | Save → SR download; re-import: lengths ±0.1 mm, areas ±1% | M2 | not started | | |
+| D3-07 | C | SR hydrate prompt restores measurements in both routes | M2 | not started | | |
+| D3-08 | C | Delete / untrack study | M2 | not started | | |
+| D3-09 | C | Jump to measurement from panel | M2 | not started | | |
+| D3-10 | C | Dirty annotations prompt on leave | M2 | not started | | |
+
+## D4 RTSTRUCT
+
+| ID | Tier | Action → expected | M | State | Evidence | Blocker/approval |
+|---|---|---|---|---|---|---|
+| D4-01 | C | RT hydrate prompt; accept → ROIs overlaid on CT | M5 | not started | | |
+| D4-02 | C | Rasterization: contour alignment, holes, slice placement numerically verified; loss recorded | M5 | not started | | |
+| D4-03 | C | ROI list with colours; visibility; jump | M5 | not started | | |
+| D4-04 | C | Fill / outline display (outline ≈ contour look) | M5 | not started | | |
+| D4-05 | C | Save → RTSS round-trip in both viewers | M5 | not started | | |
+
+## D5 MPR + 3D
+
+| ID | Tier | Action → expected | M | State | Evidence | Blocker/approval |
+|---|---|---|---|---|---|---|
+| D5-01 | C | 2x2: axial, 3D, coronal, sagittal (same positions as OHIF) | M1 | pass | `nv-D5.png` (OHIF HP `mprAnd3DVolumeViewport` itself on `/niivue-viewer`) | mono `ohif/viewport-options` bc9cede5 (sign-off R2) |
+| D5-02 | C | One fetch + one conversion per series across 4 viewports | M1 | pass | open.mjs requests: 4 viewports → 120 frame GETs for the 120-instance series, 1 instance probe | mono `ohif/conversion-cache` ea78388d (sign-off R2) |
+| D5-03 | C | VOI sync across MPR viewports | M1 | pass | `nv-D5-wl.png`: W/L drag in axial → coronal + sagittal follow, 3D keeps its preset (same as `cs-D5-wl.png`) | mono `ohif/viewport-sync` (R2) |
+| D5-04 | C | Crosshairs link MPR viewports | M1 | pass | `nv-D5-scroll.png`: wheel in axial moves the coronal/sagittal crosshair lines | mono `ohif/viewport-sync` (R2) |
+| D5-05 | C | 3D preset CT-Bone default; preset menu (VIEWPORT_PRESETS) | M1 | in progress | HP displayPreset CT-Bone → NiiVue `ct_bones` on the 3D pane, camera anterior (`nv-D5.png`). Missing: preset menu; colour differs (no red soft tissue) | mono `ohif/vr-presets` a7b15c48, `ohif/viewport-options` (3D camera) (R2) |
+| D5-06 | L | Rendering quality, VolumeShift, VolumeLighting, VolumeShade | M1 | not started | | |
+| D5-07 | C | 3D TrackballRotate / Zoom / Pan | M1 | not started | | |
+| D5-08 | C | Unmount/remount and layout change leak no contexts | M1 | not started | | |
+| D5-09 | C | Sheared CT fixture (Philips S21570/S21610) geometry matches DICOM | M1 | not started | | |
+
+## D6 TMTV
+
+| ID | Tier | Action → expected | M | State | Evidence | Blocker/approval |
+|---|---|---|---|---|---|---|
+| D6-01 | C | Stage 1 3x4 (CT/PT/fusion × 3 + full-height MIP) | M6 | not started | | |
+| D6-02 | C | Stages Fusion-2x2, 2x3, 2x4 and stage switching | M6 | not started | | |
+| D6-03 | C | PT inverted; fusion `hsv` opacity ramp; PT VOI WW 5 / WC 2.5 SUV | M6 | not started | | |
+| D6-04 | C | MIP: wheel rotates 5°, click jumps PT viewports | M6 | not started | | |
+| D6-05 | C | SUV scaling; petSUV panel fields + Reload Data | M6 | not started | | |
+| D6-06 | C | Crosshairs + sync across 10 viewports, no context loss | M6 | not started | | |
+| D6-07 | C | RectangleROIStartEndThreshold start/end slice | M9 | not started | | |
+| D6-08 | C | Threshold Max% and Range strategies → labelmap Dice ≥ 0.98 | M9 | not started | | |
+| D6-09 | C | TMTV, lesion glycolysis, peak within 2% | M9 | not started | | |
+| D6-10 | C | TMTV CSV export | M9 | not started | | |
+| D6-11 | C | Brush/Eraser/Threshold (2.5–50) on PT | M9 | not started | | |
+| D6-12 | C | SEG/RTSS save from panel | M9 | not started | | |
+
+## D7 Microscopy
+
+| ID | Tier | Action → expected | M | State | Evidence | Blocker/approval |
+|---|---|---|---|---|---|---|
+| D7-01 | C | All 3 SM series load (JPEG baseline), pan/zoom | M3 | not started | | |
+| D7-02 | C | Overview map | M3 | not started | | |
+| D7-03 | C | Tools: line, point, polygon, circle, box, freehand polygon, freehand line | M3 | not started | | |
+| D7-04 | C | Panel: area/length in µm, select focuses ROI, edit label, delete | M3 | not started | | |
+| D7-05 | C | Interaction: draw left, pan middle, zoom right | M3 | not started | | |
+| D7-06 | C | `/viewer` (basic) WSI viewport: WindowLevel left-drag adjusts brightness/contrast on the **RGB** slide, fluently (cornerstone: CSS/SVG `feComponentTransfer` filter on the canvas, no tile re-render). NiiVue: NVSlide windows only monochrome channels today; add an RGB window as a tile-shader uniform (no re-decode) + map WindowLevel to slide left-drag in nv-ohif. Measure frame time while dragging vs cornerstone. | M3 | not started | | Chris request 2026-11-15 |
