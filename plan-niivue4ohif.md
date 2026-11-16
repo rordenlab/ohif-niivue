@@ -145,6 +145,18 @@ Assign Common navigation/display tools and hotkeys to M1, Common measurement too
 - Resume after decisions arrive; record approval against the reviewed diff/evidence. Material subsequent changes require renewed review. Rejected work becomes an actionable row.
 - **Completion gate:** all M0–M11 acceptance checks pass except explicitly approved exceptions; every core row is `pass`; every long-tail row is `pass` or a Chris-approved (or pre-approved) exception; all milestone and topic reviews are approved with no outstanding change requests; a clean setup and full offline e2e run pass against the recorded integration commits; required export/re-import and quantitative checks pass; the consumer installation test passes; final docs and limitations are accurate. Then make the final local rig commit, record its SHA in the handoff, and report completion. Upstream publication is a separately approved action, not a reason to falsely mark implementation incomplete.
 
+## Test cadence (agreed 2026-11-16)
+
+The full OHIF spec suite took 60+ min per run and was run several times a day; with repacks it throttled iteration. Run each check at the lowest frequency that still catches its bugs:
+
+| When | Run | Time |
+|---|---|---|
+| Every change | package unit tests; `scripts/quick.sh <pkg>` (working-tree build copied over the install) + dev-server restart; the one or two OHIF specs for the feature (`SPECS="X.spec.ts" sh e2e/specs.sh niivue-viewer`) | seconds to 5 min |
+| Per batch, before a sign-off request | `repack.sh` (committed HEAD) + `e2e/baseline.sh` | ~7 min |
+| Milestone close or PR push only | full `e2e/specs.sh` (NiiVue routes skip `e2e/specs-skip.txt`, specs of milestones not started), unattended | ~30 min |
+
+Never sit idle on a long run: start it in the background and work on code, docs or the next slice meanwhile (not on repacks, which share `node_modules` with a running suite; `quick.sh` too). Keep audits narrow to the change.
+
 ## Risks / open items
 
 - Mirror fidelity: static-wado frame responses are multipart. Replay the stored content-type exactly; verify cornerstone routes before blaming NiiVue.

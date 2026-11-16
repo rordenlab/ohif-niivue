@@ -11,9 +11,14 @@ LIST=${SPECS:-$(grep -l -E "$UIDS" tests/*.spec.ts | xargs grep -l "visitStudy" 
 [ -n "$LIST" ] || { echo "no specs match the mirrored studies"; exit 1; }
 status=0
 for mode in ${*:-viewer niivue-viewer}; do
-  echo "== $mode: $LIST"
+  RUN=$LIST
+  # NiiVue routes skip specs whose milestone has not started (e2e/specs-skip.txt), unless SPECS names them.
+  if [ -z "$SPECS" ] && [ "$mode" != viewer ]; then
+    RUN=$(for f in $LIST; do grep -qx "$f" ../e2e/specs-skip.txt || printf '%s ' "$f"; done)
+  fi
+  echo "== $mode: $RUN"
   rm -f "../e2e/out/specs-$mode.json"
-  OHIF_VIEWER_MODE=$mode OHIF_SCREENSHOTS=record npx playwright test -c playwright.niivue.config.ts $(printf 'tests/%s ' $LIST) > "../e2e/out/specs-$mode.log" 2>&1 || status=1
+  OHIF_VIEWER_MODE=$mode OHIF_SCREENSHOTS=record npx playwright test -c playwright.niivue.config.ts $(printf 'tests/%s ' $RUN) > "../e2e/out/specs-$mode.log" 2>&1 || status=1
   node -e "
 const fs = require('fs'), f = '../e2e/out/specs-$mode.json'
 if (!fs.existsSync(f)) { console.log('$mode: no report (see e2e/out/specs-$mode.log)'); process.exit(1) }
