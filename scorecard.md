@@ -155,12 +155,12 @@ cornerstone `/viewer`: 95 pass, 3 fail (DicomTagBrowser: `Layout`/`MoreTools` bu
 | D3-01 | C | First measurement prompts track (Yes / No / Don't ask) | M2 | in progress | Drag a Length on `/niivue-viewer` (now longitudinal panels) → OHIF prompt "Track measurements for this series?" with No / No, do not ask again / Yes (`nv-track-drag.png`; buttons carry OHIF's data-cy). OHIF specs still click-click (cornerstone gesture), which NiiVue line tools do not accept yet | nv-ohif `ohif/tracking-bridge` (R5); rig mode panels |
 | D3-02 | C | Tracked series list marks tracked series | M2 | not started | | |
 | D3-03 | C | Track new series / new study prompts | M2 | not started | | |
-| D3-04 | C | Measurement label prompt and edit label | M2 | not started | | |
+| D3-04 | C | Measurement label prompt and edit label | M2 | pass | Panel and viewport context-menu relabel (OHIF measurementsContextMenu on NiiVue panes) pass in MeasurementPanel.spec. | e2e/out/specs-niivue-viewer.log |
 | D3-05 | C | Panel CSV export (values match) | M2 | not started | | |
 | D3-06 | C | Save → SR download; re-import: lengths ±0.1 mm, areas ±1% | M2 | in progress | NiiVue rows mirrored into cornerstone's annotation state: OHIF writes an Enhanced SR whose Length NUM = the row (96.376 mm). Re-import path verified via hydration's addRawMeasurement (row becomes a NiiVue annotation, label kept). Areas and a stored-SR round trip pending. | e2e/out/nv-sr-export.dcm |
 | D3-07 | C | SR hydrate prompt restores measurements in both routes | M2 | in progress | Hydrated rows on a NiiVue-shown series become NiiVue annotations (acquisition plane; Bidirectional and off-plane rows stay with cornerstone). | e2e/out/nv-sr-import.png |
-| D3-08 | C | Delete / untrack study | M2 | not started | | |
-| D3-09 | C | Jump to measurement from panel | M2 | not started | | |
+| D3-08 | C | Delete / untrack study | M2 | in progress | Delete via panel and via viewport context menu pass. Undo after delete-all fails: NiiVue edits are not in cornerstone's DefaultHistoryMemo (toolbar Undo disabled; delete-all undo is one grouped memo). | e2e/out/specs-niivue-viewer.log |
+| D3-09 | C | Jump to measurement from panel | M2 | in progress | Jump from panel works within a volume; MeasurementPanel jump spec fails on D3's 2-image orthogonal localizer (NiiVue shows one output; cornerstone's stack scrolls both). | e2e/out/specs-niivue-viewer.log |
 | D3-10 | C | Dirty annotations prompt on leave | M2 | not started | | |
 
 ## D4 RTSTRUCT

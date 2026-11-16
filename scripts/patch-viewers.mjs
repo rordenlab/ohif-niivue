@@ -95,6 +95,31 @@ patchFile('tests/utils/expectAnnotationText.ts',
       await expect(svgLines.nth(i)).toHaveText(expectedSvgLines[i]);
     }
   }`)
+// Slice scrolling calls cornerstone's viewport; a NiiVue pane scrolls on the wheel.
+patchFile('tests/utils/scrollVolumeViewport.ts',
+  `      const viewport = cornerstoneViewportService.getCornerstoneViewport(viewportId) as any;
+      viewport.scroll(delta);`,
+  `      const viewport = cornerstoneViewportService.getCornerstoneViewport(viewportId) as any;
+      if (viewport) return viewport.scroll(delta);
+      const canvas = document.querySelector('[data-cy="viewport-pane"][data-is-active="true"] canvas');
+      const r = canvas?.getBoundingClientRect();
+      canvas?.dispatchEvent(new WheelEvent('wheel', { deltaY: Math.sign(delta) * 100, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, bubbles: true, cancelable: true }));`)
+// Annotation context menu: a NiiVue pane has no SVG annotation to right-click;
+// right-click the canvas at the annotation's span anchor (nv-ohif data-x/y).
+patchFile('tests/pages/ViewportPageObject.ts',
+  `        open: async () => {
+          await domOverlayPageObject.viewport.annotationContextMenu.open(annotation);
+        },`,
+  `        open: async () => {
+          if (await annotation.count()) {
+            await domOverlayPageObject.viewport.annotationContextMenu.open(annotation);
+            return;
+          }
+          const span = viewport.locator('[data-measurements] [data-annotation-id]').nth(nth);
+          const x = Number(await span.getAttribute('data-x'));
+          const y = Number(await span.getAttribute('data-y'));
+          await viewport.locator('canvas').first().click({ button: 'right', position: { x, y } });
+        },`)
 // Same for a label: a NiiVue pane draws it on the canvas, not in SVG.
 patchFile('tests/utils/expectAnnotationText.ts',
   `  const svgTextLines = activeViewport.getSvgAnnotationStatTextLines(annotationUID);
