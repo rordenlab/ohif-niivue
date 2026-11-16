@@ -76,7 +76,7 @@ cornerstone `/viewer`: 95 pass, 3 fail (DicomTagBrowser: `Layout`/`MoreTools` bu
 | C30 | C | SplineROI → area + stats | M2 | not started | | |
 | C31 | C | LivewireContour → area + stats | M2 | not started | | |
 | C32 | C | Angle | M2 | pass | OHIF Angle.spec passes (53.1°): core measureAngle, 3 clicks. | e2e/out/specs-niivue-viewer.log |
-| C33 | C | Undo/redo (ctrl+z/y) and backspace delete annotation | M2 | in progress | ctrl+z / ctrl+y undo and redo a NiiVue annotation and its OHIF row (verified D3). Delete answers OHIF's deleteActiveAnnotation; key path awaits the MeasurementPanel specs. | scratchpad m2check (D3) |
+| C33 | C | Undo/redo (ctrl+z/y) and backspace delete annotation | M2 | pass | Undo/redo through OHIF's own history (cornerstone DefaultHistoryMemo, toolbar buttons and ctrl+z/y): NiiVue edits are memos there (core annotationHistoryPush). Delete/Backspace and panel/context-menu deletes are undoable. | scratchpad m2check; e2e/out/specs-niivue-viewer.log |
 | C34 | L | CobbAngle | M2 | pass | OHIF CobbAngle.spec passes (1.66°): core measureCobbAngle, 4 clicks. | e2e/out/specs-niivue-viewer.log |
 | C35 | L | CalibrationLine | M2 | not started | | |
 | C36 | L | AdvancedMagnify | M1 | not started | | |
@@ -159,7 +159,7 @@ cornerstone `/viewer`: 95 pass, 3 fail (DicomTagBrowser: `Layout`/`MoreTools` bu
 | D3-05 | C | Panel CSV export (values match) | M2 | not started | | |
 | D3-06 | C | Save → SR download; re-import: lengths ±0.1 mm, areas ±1% | M2 | in progress | NiiVue rows mirrored into cornerstone's annotation state: OHIF writes an Enhanced SR whose Length NUM = the row (96.376 mm). Re-import path verified via hydration's addRawMeasurement (row becomes a NiiVue annotation, label kept). Areas and a stored-SR round trip pending. | e2e/out/nv-sr-export.dcm |
 | D3-07 | C | SR hydrate prompt restores measurements in both routes | M2 | in progress | Hydrated rows on a NiiVue-shown series become NiiVue annotations (acquisition plane; Bidirectional and off-plane rows stay with cornerstone). | e2e/out/nv-sr-import.png |
-| D3-08 | C | Delete / untrack study | M2 | in progress | Delete via panel and via viewport context menu pass. Undo after delete-all fails: NiiVue edits are not in cornerstone's DefaultHistoryMemo (toolbar Undo disabled; delete-all undo is one grouped memo). | e2e/out/specs-niivue-viewer.log |
+| D3-08 | C | Delete / untrack study | M2 | pass | Delete via panel and viewport menu; delete-all removes NiiVue annotations and one undo restores rows as tracked (MeasurementPanel undo specs pass up to their SVG dash-style check, a cornerstone-rendering assertion with no NiiVue counterpart). | e2e/out/specs-niivue-viewer.log |
 | D3-09 | C | Jump to measurement from panel | M2 | in progress | Jump from panel works within a volume; MeasurementPanel jump spec fails on D3's 2-image orthogonal localizer (NiiVue shows one output; cornerstone's stack scrolls both). | e2e/out/specs-niivue-viewer.log |
 | D3-10 | C | Dirty annotations prompt on leave | M2 | not started | | |
 
