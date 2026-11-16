@@ -254,3 +254,11 @@ Tests: niivue 2901 pass; nv-ohif 365 pass (two focused tests: export layout; ang
 | 1 | P2 SR ROI intensity unit lost (30 HU → 30 "px") | **Fixed** (nv-ohif `ohif/sr-fixes`, integration 3922ba76) | The bridge maps an ROI row's `unit` to the adapters' `modalityUnit` (rows with `areaUnit`). The bridge regression now carries an HU ROI; your CircleROI/dcmjs repro gives Mean in UCUM `[hnsf'U]` (Hounsfield unit). |
 
 All other R13 corrections verified by the reviewer. Accepted limits unchanged: angle handle editing, fixed Bidirectional short axis, cornerstone edits not synced back to NiiVue.
+
+# Round 15 — SR unit regression (2026-11-16)
+
+| # | Finding | Decision | Resolution |
+|---|---|---|---|
+| 1 | P3 the bridge regression never asserted `modalityUnit` | **Fixed** | The circle expectation now includes `modalityUnit: 'HU'`. Mutation check: removing the mapping fails the test; restoring it passes. No new test. |
+
+R13 signed off by the external reviewer; pushed on Chris's go.
