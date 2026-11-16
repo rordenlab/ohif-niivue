@@ -69,7 +69,10 @@ patchFile('tests/utils/waitForViewportsRendered.ts', `      if (!viewports.lengt
 patchFile('tests/utils/getAnnotationStats.ts',
   `const all = cornerstoneTools?.annotation?.state?.getAllAnnotations?.() ?? [];`,
   `const cs = cornerstoneTools?.annotation?.state?.getAllAnnotations?.() ?? [];
-        const all = cs.length ? cs : [...document.querySelectorAll('[data-measurements] [data-annotation-id]')].map(e => {
+        // NiiVue rows are also mirrored into cornerstone's state (for SR export):
+        // prefer the pane's own spans so the values compared are NiiVue's.
+        const spans = [...document.querySelectorAll('[data-measurements] [data-annotation-id]')];
+        const all = !spans.length ? cs : spans.map(e => {
           const { annotationId, toolName, ...vals } = e.dataset;
           return {
             annotationUID: annotationId,
