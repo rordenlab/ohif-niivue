@@ -74,8 +74,8 @@ patchFile('tests/utils/getAnnotationStats.ts',
           return {
             annotationUID: annotationId,
             metadata: { toolName },
-            // data-std-dev etc. read back camelCase; values are numbers, *Unit strings.
-            data: { cachedStats: { niivue: { unit: 'mm', areaUnit: 'mm\u00b2', ...Object.fromEntries(Object.entries(vals).map(([k, v]) => [k, /Unit$/.test(k) ? v : Number(v)])) } } },
+            // data-std-dev etc. read back camelCase; values are numbers ("i,j,k" a list), *Unit strings.
+            data: { cachedStats: { niivue: { unit: 'mm', areaUnit: 'mm\u00b2', ...Object.fromEntries(Object.entries(vals).map(([k, v]) => [k, /Unit$/.test(k) ? v : v.includes(',') ? v.split(',').map(Number) : Number(v)])) } } },
           };
         });`)
 patchFile('tests/utils/expectAnnotationText.ts',

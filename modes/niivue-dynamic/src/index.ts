@@ -12,7 +12,9 @@ export default {
     ...modeInstance,
     id,
     routeName,
-    displayName: 'NiiVue D2 4D (stub)',
+    displayName: 'NiiVue 4D (preview)',
     routes: modeInstance.routes.map(route => ({ ...route, path: routeName })),
+    // Offered only where the OHIF demo mode is: OHIF's own 4D test (preclinical-4d checks the demo study's MRN).
+    isValidMode: ({ study }) => ({ valid: study.mrn === 'M1', description: 'Only for 4D PET/CT studies' }),
   },
 }

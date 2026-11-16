@@ -12,7 +12,12 @@ export default {
     ...modeInstance,
     id,
     routeName,
-    displayName: 'NiiVue D7 microscopy (stub)',
+    displayName: 'NiiVue Microscopy (preview)',
     routes: modeInstance.routes.map(route => ({ ...route, path: routeName })),
+    // Offered only where the OHIF demo mode is: SM only, as OHIF's microscopy mode.
+    isValidMode: ({ modalities }) => {
+      const list = modalities.split('\\')
+      return { valid: list.includes('SM'), description: 'Microscopy needs the SM modality' }
+    },
   },
 }

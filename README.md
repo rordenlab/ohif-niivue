@@ -60,7 +60,7 @@ Why: OHIF consumes packed tarballs, not symlinks (bundled duplicates break float
 |---|---|
 | `plan-niivue4ohif.md` | goal, decisions, gates, milestones, Status, sign-off queue |
 | `scorecard.md` | per-demo parity rows with evidence |
-| `audit_response.md` | audit findings and resolutions (R1-R3) |
+| `audit_response.md` | audit findings and resolutions |
 | `scripts/` | `mirror`, `store`, `serve`, `setup`, `repack`, `patch-viewers`, `studies.json` |
 | `config/niivue4ohif.js` | OHIF app config (local data source, modes) |
 | `modes/` | NiiVue modes: `niivue-{viewer,segmentation,dynamic,tmtv,microscopy}` |

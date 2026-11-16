@@ -58,7 +58,7 @@ cornerstone `/viewer`: 95 pass, 3 fail (DicomTagBrowser: `Layout`/`MoreTools` bu
 | C12 | C | ReferenceLines toggle | M1 | not started | | |
 | C13 | C | StackScroll drag + wheel + up/down/home/end scroll slices | M1 | in progress | Wheel scroll works (`nv-D5-scroll.png`); OHIF `jumpToImage` (home/end/first/last) implemented via the slice→frame map (unit test). Up/down/home/end hotkeys not yet checked in the browser |  |
 | C14 | C | Invert (i) | M1 | pass | OHIF Invert.spec passes on `/niivue-viewer`; recorded `specs-results-niivue-viewer/Invert-*/invertDisplayedCorrectly.png` reviewed: grayscale inverted. Reset clears it (unit test) | nv-ohif `ohif/tool-commands` (R5 scope) |
-| C15 | C | Probe shows value at point (HU) | M2 | not started | OHIF Probe.spec: `Probe` disabled on NiiVue |  |
+| C15 | C | Probe shows value at point (HU) | M2 | pass | OHIF Probe.spec passes on `/niivue-viewer` (value, HU, index) via core `measurePoint` (R12). Crosshair value shown lower right (beyond cornerstone). | e2e/out/specs-niivue-viewer.log |
 | C16 | C | Cine (c) plays slices | M1 | not started | | |
 | C17 | C | Magnify | M1 | not started | OHIF ZoomIn.spec = Magnify glass: NiiVue has no magnify tool. `jumpToImage` now works on NiiVue (unit test; routes by `viewport.id`), but the spec's slice wait reads cornerstoneViewportService (harness) |  |
 | C18 | C | TagBrowser shows DICOM tags of displayed series | M1 | not started | | |
@@ -195,7 +195,7 @@ cornerstone `/viewer`: 95 pass, 3 fail (DicomTagBrowser: `Layout`/`MoreTools` bu
 | D6-02 | C | Stages Fusion-2x2, 2x3, 2x4 and stage switching | M6 | not started | | |
 | D6-03 | C | PT inverted; fusion `hsv` opacity ramp; PT VOI WW 5 / WC 2.5 SUV | M6 | not started | | |
 | D6-04 | C | MIP: wheel rotates 5°, click jumps PT viewports | M6 | not started | | |
-| D6-05 | C | SUV scaling; petSUV panel fields + Reload Data | M6 | not started | | |
+| D6-05 | C | SUV scaling; petSUV panel fields + Reload Data | M6 | in progress | NiiVue PT now SUVbw (decay to series start; D6 probe 1.3464 = hand calc). petSUV panel not started. | e2e/out/nv-probe-pt2.png |
 | D6-06 | C | Crosshairs + sync across 10 viewports, no context loss | M6 | not started | | |
 | D6-07 | C | RectangleROIStartEndThreshold start/end slice | M9 | not started | | |
 | D6-08 | C | Threshold Max% and Range strategies → labelmap Dice ≥ 0.98 | M9 | not started | | |
@@ -212,6 +212,6 @@ cornerstone `/viewer`: 95 pass, 3 fail (DicomTagBrowser: `Layout`/`MoreTools` bu
 | D7-02 | C | Overview map | M3 | pass | `nv-D7.png`: uikit minimap (visible region boxed, pressing pans) bottom-right; cornerstone basic `/viewer` (`cs-D7-basic.png`) puts its larger overview bottom-left (layout difference, not a gap). Chris request 2026-11-15 | nv-ohif `ohif/wsi-hud` |
 | D7-03 | C | Tools: line, point, polygon, circle, box, freehand polygon, freehand line | M3 | not started | | |
 | D7-04 | C | Panel: area/length in µm, select focuses ROI, edit label, delete | M3 | not started | | |
-| D7-05 | C | Interaction: draw left, pan middle, zoom right | M3 | not started | | |
+| D7-05 | C | Interaction: draw left, pan middle, zoom right | M3 | in progress | Right drag zooms to a boxed region (as NiiVue slides.html; context menu suppressed); middle pans under WindowLevel. Left-draw tools pending D7-03. | e2e/out/nv-D7-rzoom-{drag,after}.png |
 | D7-06 | C | `/viewer` (basic) WSI viewport: WindowLevel left-drag adjusts brightness/contrast on the **RGB** slide, fluently (cornerstone: CSS/SVG `feComponentTransfer` filter on the canvas, no tile re-render). NiiVue: NVSlide windows only monochrome channels today; add an RGB window as a tile-shader uniform (no re-decode) + map WindowLevel to slide left-drag in nv-ohif. Measure frame time while dragging vs cornerstone. | M3 | pass | WindowLevel left-drag on the RGB slide changes brightness/contrast at cornerstone gain (all three channels); middle pans, right zooms; minimap follows. Core windows bitmap tiles in the shader (X12a, R8). | e2e/out/nv-D7-before-wl.png, nv-D7-after-wl.png |
 | D7-07 | C | Scale bar on the slide (cs basic: bottom-right "1000 µm") | M3 | pass | `nv-D7.png`: core slide scale bar bottom-left "2 mm" (core fixes it bottom-left; a position option would let it mirror cs) | nv-ohif `ohif/wsi-hud`; Chris request 2026-11-15 |

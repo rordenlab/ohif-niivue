@@ -48,3 +48,5 @@ node scripts/import.mjs <dicom dir>           # local study into the store (e.g.
 - Imported (local) studies are not in `studies.json` (mirror would fetch them); `mirror` keeps them in the `/studies` index. Philips tilt S21610: `/viewer?StudyInstanceUIDs=1.3.46.670589.33.1.15053592413351079234.27718218421047494460&initialSeriesInstanceUID=<series 301 UID>`.
 - NiiVue panes expose `data-loaded` (display set shown) and hidden `[data-measurements] [data-annotation-id]` spans (values in mm, `data-tool-name` = OHIF tool). patch-viewers makes OHIF's render wait require `data-loaded` and its stat helpers read those spans (SVG label check skipped for NiiVue only); patches apply to the pinned HEAD file, so editing them re-applies.
 - NVSlide draws JPEG/RGBA bitmap tiles as decoded: channel windows don't reach them until core X12a lands.
+- PT in NiiVue panes is SUVbw, converted at load (nv-ohif `suv.ts`; vendor quirks not handled): compare against cornerstone SUV, not raw Bq/ml.
+- patch-viewers' `getAnnotationStats` parses comma-separated span attributes (e.g. Probe `data-index="i,j,k"`) into number arrays; keep list values comma-separated without units.

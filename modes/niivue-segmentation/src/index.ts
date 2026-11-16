@@ -12,7 +12,12 @@ export default {
     ...modeInstance,
     id,
     routeName,
-    displayName: 'NiiVue D1 segmentation (stub)',
+    displayName: 'NiiVue Segmentation (preview)',
     routes: modeInstance.routes.map(route => ({ ...route, path: routeName })),
+    // Offered only where the OHIF demo mode is: Any study with an image modality, as OHIF's segmentation mode (nonModeModalities SM, ECG, OT, DOC).
+    isValidMode: ({ modalities }) => {
+      const list = modalities.split('\\')
+      return { valid: list.some(m => !['SM', 'ECG', 'OT', 'DOC'].includes(m)), description: 'Segmentation needs an image modality' }
+    },
   },
 }
