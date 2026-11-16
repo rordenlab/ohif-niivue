@@ -242,4 +242,4 @@ Inventory (measured counts; sizes = uncompressed upper bound unless noted):
 
 **Iter 23:** demo stub modes offered only where OHIF offers their counterpart (isValidMode: microscopy SM; TMTV PT+CT; 4D MRN M1; segmentation any image modality), renamed "NiiVue <demo> (preview)". '3D Cinematic' (core path tracer) in the pane orientation menu; corner text hidden on panes switched to 3D (nv-ohif d2c5df4d installed). #818 metal job had failed to get a runner; rerun green. M4 started: dcm2niix SEG → label NIfTI (X4) on `~/src/dcm2niix-ohif` branch `ohif/seg`, measuring D1 overlap first (Chris chose dcm2niix over a JS decoder).
 
-**Next action:** R14 ready for Chris (batch check on 1c7de451: baseline exit 0; ArrowAnnotate, Angle, Probe pass; Spline area 38961 vs 38963). Then localizer stack scrolling (D3-09), in-progress contour context menu, MPR+SEG/RT (M4/M5).
+**Next action:** R14 (under audit) and R15 await Chris. M2 remaining spec failures are cornerstone-rendering assertions (SVG elements, handle counts, dash style) or exact-integer areas across implementations (Spline 2 mm², Livewire 0.46%). Next: M3 microscopy tools/panel (D7-01/03/04) or M4 SEG panel actions.
