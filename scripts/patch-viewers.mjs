@@ -41,8 +41,11 @@ writeFileSync(wsPath, ws)
 // mode to a NiiVue route, and record screenshots instead of comparing them to
 // cornerstone's pixels (their functional and numeric assertions still run).
 // Patches the pinned (HEAD) file, so editing a patch here re-applies cleanly.
+// From the pinned HEAD file (so edits re-apply), building on this run's earlier patches to it.
+const patched = new Set()
 const patchFile = (file, from, to) => {
-  const src = execFileSync('git', ['-C', vw, 'show', `HEAD:${file}`], { encoding: 'utf8' })
+  const src = patched.has(file) ? readFileSync(vw + file, 'utf8') : execFileSync('git', ['-C', vw, 'show', `HEAD:${file}`], { encoding: 'utf8' })
+  patched.add(file)
   if (!src.includes(from)) throw new Error(`patch anchor missing in ${file}`)
   writeFileSync(vw + file, src.replaceAll(from, to))
 }
@@ -73,12 +76,12 @@ patchFile('tests/utils/getAnnotationStats.ts',
         // prefer the pane's own spans so the values compared are NiiVue's.
         const spans = [...document.querySelectorAll('[data-measurements] [data-annotation-id]')];
         const all = !spans.length ? cs : spans.map(e => {
-          const { annotationId, toolName, ...vals } = e.dataset;
+          const { annotationId, toolName, label, ...vals } = e.dataset;
           return {
             annotationUID: annotationId,
             metadata: { toolName },
             // data-std-dev etc. read back camelCase; values are numbers ("i,j,k" a list), *Unit strings.
-            data: { cachedStats: { niivue: { unit: 'mm', areaUnit: 'mm\u00b2', ...Object.fromEntries(Object.entries(vals).map(([k, v]) => [k, /Unit$/.test(k) ? v : v.includes(',') ? v.split(',').map(Number) : Number(v)])) } } },
+            data: { label, cachedStats: { niivue: { unit: 'mm', areaUnit: 'mm\u00b2', ...Object.fromEntries(Object.entries(vals).map(([k, v]) => [k, /Unit$/.test(k) ? v : v.includes(',') ? v.split(',').map(Number) : Number(v)])) } } },
           };
         });`)
 patchFile('tests/utils/expectAnnotationText.ts',
@@ -91,6 +94,16 @@ patchFile('tests/utils/expectAnnotationText.ts',
     for (let i = 0; i < expectedSvgLines.length; i++) {
       await expect(svgLines.nth(i)).toHaveText(expectedSvgLines[i]);
     }
+  }`)
+// Same for a label: a NiiVue pane draws it on the canvas, not in SVG.
+patchFile('tests/utils/expectAnnotationText.ts',
+  `  const svgTextLines = activeViewport.getSvgAnnotationStatTextLines(annotationUID);
+  await expect(svgTextLines).toHaveCount(1);
+  await expect(svgTextLines.nth(0)).toHaveText(expectedText);`,
+  `  if (!(await page.locator('[data-measurements] [data-annotation-id]').count())) {
+    const svgTextLines = activeViewport.getSvgAnnotationStatTextLines(annotationUID);
+    await expect(svgTextLines).toHaveCount(1);
+    await expect(svgTextLines.nth(0)).toHaveText(expectedText);
   }`)
 cpSync(rig + 'e2e/specs.config.ts', vw + 'playwright.niivue.config.ts')
 console.log('patched:', modes.join(', '), '|', [...latest.values()].join(', '))
