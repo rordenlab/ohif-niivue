@@ -272,3 +272,14 @@ R13 signed off by the external reviewer; pushed on Chris's go.
 | 3 | P3 import marker retains non-arrow ids | **Fixed** | The no-prompt marker is set only around the synchronous `addAnnotation` (try/finally) and read with `has`, so no id outlives the add. |
 
 Integration 6214c562 (nv-ohif 366 pass incl. the hit regression).
+
+# Round 17 — R14 at 1c7de451 (2026-11-16)
+
+| # | Finding | Decision | Resolution |
+|---|---|---|---|
+| 1 | P1 old-series / evicted history replays another step | **Fixed** (core + nv-ohif `ohif/r14-fixes`, integration 0acc8bda) | Core undo steps carry a sequence number (`annotationHistoryPush { seq }`, `annotationUndoTop` / `annotationRedoTop`; the number follows the step to the redo side). An OHIF memo replays only while its step is on top, so a step cleared by a series swap or evicted from the 32-step core stack is inert. Regression covers both (swap: the old memo's redo leaves the new annotation; eviction: a0's redo does not delete a1); removing the guard fails it. |
+| 2 | P2 live-wire close drops the snapped closing edge | **Fixed** | The close branch appends the snapped path back to the first point (ends dropped as duplicates) before committing. Your 21×21 disk: 36 vertices, area 142 (was 28, 131). Spline closure unchanged. |
+| 3 | P2 close test projects into the nearest tile | **Fixed** | The first point is reconstructed on the clicked tile's plane and projected through that tile's MVP. Your multiplanar sequence now commits one annotation. |
+| 4 | P2 spline test still expects 16 samples | **Fixed** | `shapes.test.ts` expects 80 vertices with control points at 0/20/40/60. My miss: the resolution change was committed without the full core suite. |
+
+Core 2902 pass, nv-ohif 367 pass. (`BUN_RUNTIME_TRANSPILER_CACHE_PATH=0` used throughout.)
