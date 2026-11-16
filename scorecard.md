@@ -208,7 +208,7 @@ cornerstone `/viewer`: 95 pass, 3 fail (DicomTagBrowser: `Layout`/`MoreTools` bu
 
 | ID | Tier | Action → expected | M | State | Evidence | Blocker/approval |
 |---|---|---|---|---|---|---|
-| D7-01 | C | All 3 SM series load (JPEG baseline), pan/zoom | M3 | not started | | |
+| D7-01 | C | All 3 SM series load (JPEG baseline), pan/zoom | M3 | pass | All three SM series (HE tumor x2, HE normal) load in /niivue-microscopy; wheel zoom and drag pan work (minimap tracks the view). | e2e/out/nv-D7-series0..2.png |
 | D7-02 | C | Overview map | M3 | pass | `nv-D7.png`: uikit minimap (visible region boxed, pressing pans) bottom-right; cornerstone basic `/viewer` (`cs-D7-basic.png`) puts its larger overview bottom-left (layout difference, not a gap). Chris request 2026-11-15 | nv-ohif `ohif/wsi-hud` |
 | D7-03 | C | Tools: line, point, polygon, circle, box, freehand polygon, freehand line | M3 | not started | | |
 | D7-04 | C | Panel: area/length in µm, select focuses ROI, edit label, delete | M3 | not started | | |
