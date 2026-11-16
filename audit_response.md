@@ -262,3 +262,13 @@ All other R13 corrections verified by the reviewer. Accepted limits unchanged: a
 | 1 | P3 the bridge regression never asserted `modalityUnit` | **Fixed** | The circle expectation now includes `modalityUnit: 'HU'`. Mutation check: removing the mapping fails the test; restoring it passes. No new test. |
 
 R13 signed off by the external reviewer; pushed on Chris's go.
+
+# Round 16 — rig 12f261b (arrow text, context menu, overlay markers) (2026-11-16)
+
+| # | Finding | Decision | Resolution |
+|---|---|---|---|
+| 1 | P1 context-menu Delete can hit an invisible annotation on another slice | **Fixed** (nv-ohif `ohif/hit-fixes`) | `annotationAt` hit-tests the overlay's drawn shapes (`nv.annotationScreenShapes`: current slice, each tile) after OHIF's hidden filter, instead of reprojecting every stored annotation; the accept filter applies per shape, so the arrow double-click finds the nearest arrow. Regression: a stored-but-undrawn annotation cannot win. |
+| 2 | P2 empty Save keeps a new arrow | **Fixed** | A new arrow saved with empty text is removed (as cornerstone's ArrowAnnotate); editing an existing arrow keeps its edit. Cancel/Esc unchanged (no callback). |
+| 3 | P3 import marker retains non-arrow ids | **Fixed** | The no-prompt marker is set only around the synchronous `addAnnotation` (try/finally) and read with `has`, so no id outlives the add. |
+
+Integration 6214c562 (nv-ohif 366 pass incl. the hit regression).
