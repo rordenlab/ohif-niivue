@@ -221,4 +221,4 @@ Inventory (measured counts; sizes = uncompressed upper bound unless noted):
 
 **Iter 23:** demo stub modes offered only where OHIF offers their counterpart (isValidMode: microscopy SM; TMTV PT+CT; 4D MRN M1; segmentation any image modality), renamed "NiiVue <demo> (preview)". '3D Cinematic' (core path tracer) in the pane orientation menu; corner text hidden on panes switched to 3D (nv-ohif d2c5df4d installed). #818 metal job had failed to get a runner; rerun green. M4 started: dcm2niix SEG → label NIfTI (X4) on `~/src/dcm2niix-ohif` branch `ohif/seg`, measuring D1 overlap first (Chris chose dcm2niix over a JS decoder).
 
-**Next action:** test-pruning cleanup on our PR branches per Chris's testing policy (agreed 2026-11-16); then the full OHIF spec rerun.
+**Next action:** test prune pushed (one commit each on #824, #819, #825; integration 94f885ec). Chris to decide close-out scope vs remaining milestones (M2 SR/CSV, M3 WSI tools, M4 SEG panel, M5 RTSTRUCT, M6 TMTV, M7 4D, M8 SEG edit/export, M9-M10 quantification, M11 wrap). Scorecard needs a refresh pass first (many rows stale).

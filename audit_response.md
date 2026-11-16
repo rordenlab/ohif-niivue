@@ -224,3 +224,12 @@ Checks: niivue 2905 pass; nv-ohif 371 pass; tsc/biome clean; codegen unchanged. 
 # Round 11 — R12 re-review (2026-11-16)
 
 External re-review: no actionable findings; all five R12 findings verified resolved (reproducers 101; 50404/51204; Bq/ml/CNTS/SUV labels; midnight declines; index [2,3,1]). Internal fixes, the `ellipseRing` refactor and the slide right-drag zoom (6da5edad) reviewed with no findings. Open limits unchanged: no index off an acquired plane or for enhanced multi-frame; PET vendor quirks stay in original units. **R12 signed off by the external auditor.**
+
+# Round 12 — test prune (`ohif/test-prune`, uncommitted) (2026-11-16)
+
+| # | Finding | Decision | Resolution |
+|---|---|---|---|
+| 1 | P2 unequal PixelSpacing coverage lost (deleted `framePixelIndex` test) | **Fixed** | The surviving `probeIndex` fixture now uses PixelSpacing [0.5, 0.25] (expects [4, 3, 1]); swapping the divisors fails it. No test added. |
+| 2 | P2 refused-SEG-load cleanup coverage lost | **Fixed** | `refusedLoad_notes_andCleanupLeavesOtherDrawingsAlone` restored; removing the refusal branch's `isOwned = false` fails it. |
+
+Prune now removes 19 tests (one restored). niivue 2897 pass; nv-ohif 360 pass; tsc clean. Internal agents not run: the diff is test-only and the external review mutation-checked it. Pushed as one prune commit each on #824, #819 and #825 (Chris approved).
