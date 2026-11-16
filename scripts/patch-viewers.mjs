@@ -70,12 +70,12 @@ patchFile('tests/utils/getAnnotationStats.ts',
   `const all = cornerstoneTools?.annotation?.state?.getAllAnnotations?.() ?? [];`,
   `const cs = cornerstoneTools?.annotation?.state?.getAllAnnotations?.() ?? [];
         const all = cs.length ? cs : [...document.querySelectorAll('[data-measurements] [data-annotation-id]')].map(e => {
-          const d = e.dataset;
+          const { annotationId, toolName, ...vals } = e.dataset;
           return {
-            annotationUID: d.annotationId,
-            metadata: { toolName: d.toolName },
-            // data-std-dev etc. read back camelCase; every key but the ids is a number.
-            data: { cachedStats: { niivue: { ...Object.fromEntries(Object.entries(d).filter(([k]) => !/^(annotationId|toolName)$/.test(k)).map(([k, v]) => [k, Number(v)])), unit: 'mm', areaUnit: 'mm\u00b2' } } },
+            annotationUID: annotationId,
+            metadata: { toolName },
+            // data-std-dev etc. read back camelCase; values are numbers, *Unit strings.
+            data: { cachedStats: { niivue: { unit: 'mm', areaUnit: 'mm\u00b2', ...Object.fromEntries(Object.entries(vals).map(([k, v]) => [k, /Unit$/.test(k) ? v : Number(v)])) } } },
           };
         });`)
 patchFile('tests/utils/expectAnnotationText.ts',

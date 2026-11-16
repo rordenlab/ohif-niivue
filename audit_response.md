@@ -123,3 +123,35 @@ Internal agents, round 6:
   - Circle is within 0.1% (exact-text assert).
   - nv-D3 opens clean with the stricter load signal.
   - A cold-store import passes the PNG CRC check and skips a README.
+
+# Round 7 — R9 ROI statistics (2026-11-16)
+
+| # | Finding | Decision | Resolution |
+|---|---|---|---|
+| 1 | P2 ROI outside the image throws | **Fixed** (95f1666f) | Empty clipped bounds return null before the row buffer is allocated. Regression: rectangles at x=25..30 and x=-10..-5 return null. |
+| 2 | P2 geometric area measures the projection on tilted slices | **Fixed** (95f1666f) | Area × \|n\|/\|n_depth\| of the voxel-axis plane, once per annotation (`tiltAreaScale`), for the exact shapes and the polygon area alike. Your reproducer: 64.0000 mm² (was 55.43). Regression: tilted 8×8 square. |
+| 3 | P2 ellipse boundary voxels excluded asymmetrically | **Fixed** (95f1666f) | Ellipse rows are a closed curve with tolerance: `disc >= 0`, span `[ceil r1, floor r2]`. The polygon rule is unchanged. r=5 circle at (10,10): 81 voxels, mean 10, max 15, matching cornerstone's `createEllipseShape`. |
+
+Internal agents, this round:
+- **Bugs, fixed** (d3af6654): on tilted volumes the polygon path projected outline points along the voxel depth axis, while the ellipse path and the renderer project along the mm depth axis. An intact ellipse and the same freehand outline disagreed by about 25% at 30°, and ellipse rows were clipped to the polygon's bounds. Rings, bounds and ellipse rows now invert one affine map on the slice's voxel plane, and ellipse bounds are padded by a voxel for the 64-gon's shortfall. Regression: on a tilted 40³ volume, the ellipse equals a brute-force count and the freehand outline is within 4 voxels; the test fails on the old code. The polygon path no longer shrinks voxel-count area by cos(tilt) (your tilted square: 48 → 64).
+- **Bugs, minor, not changed:**
+  - `depthVox` comes from the first vertex. That is unchanged and is exact for non-tilted volumes.
+  - nv-ohif `radius` is read from the raw shape, so it is not tilt-corrected and is still reported after an erase. This is test-only DOM; noted.
+  - A non-square circle given to `addAnnotation` is measured as an ellipse. Interactive paths always store square circles.
+- **Refactor, done:**
+  - `projectedArea` reuses `intactEllipse`.
+  - Rings are stored once per polygon (no per-row array spread).
+  - Removed the no-op min/max in the bounds.
+  - `fill` is inlined.
+  - The affine map is computed once (no per-row mat4 transforms).
+  - The `matRAS` guard is folded in.
+  - The rig's stats patch destructures `dataset`.
+- **Refactor, declined:**
+  - Sampling the ellipse span directly without `inRow`: one shared sampling loop is simpler, and its cost is per row.
+  - Exporting `isCircleTool` to nv-ohif for one check.
+- **Checks:**
+  - Core unit 2891/0, annotation e2e 31/0, nv-ohif 353/0.
+  - Your two reproducers match.
+  - OHIF Length/Rectangle/Ellipse/Circle specs 4/4 on NiiVue (integration d3af6654).
+  - nv-D3 clean.
+  - Timing (bun, 420×380-voxel ellipse, min of 25): 2.1 ms (originally 37 ms).

@@ -69,9 +69,9 @@ cornerstone `/viewer`: 95 pass, 3 fail (DicomTagBrowser: `Layout`/`MoreTools` bu
 | C23 | C | Length measure → panel row with mm | M2 | pass | OHIF Length.spec passes on `/niivue-viewer`: value parity 278 mm via pane `data-*` (nv-ohif MeasurementData) + panel row; rig patch reads NiiVue values in `getAnnotationStats`, skips only the SVG label check (canvas has none). | e2e/out/specs-niivue-viewer.log |
 | C24 | C | Bidirectional → long/short axis mm | M2 | not started | cornerstone Bidirectional auto-creates the short axis from two clicks; NiiVue needs a second drag (gap) |  |
 | C25 | C | ArrowAnnotate with label | M2 | not started | | |
-| C26 | C | EllipticalROI → area + stats | M2 | in progress (within tolerance) | Centre-drawn (R7 `annotationIsDrawnFromCenter`): 16864 vs cs 16778 mm² (0.5%, within ±1%); rows match cs layout. Spec asserts exact text, so still fails. Residual likely voxel-centre snapping of the clicks (nv-ohif `isSnapToVoxelCenters`). | e2e/out/specs-niivue-viewer.log |
-| C27 | C | RectangleROI → area + stats | M2 | in progress (within tolerance) | 16020 vs cs 15959 mm² (0.4%, within ±1%); same residual as C26. | e2e/out/specs-niivue-viewer.log |
-| C28 | C | CircleROI → area + stats | M2 | in progress (within tolerance) | Centre + rim (R7): 13756 vs cs 13741 mm² (0.1%, within ±1%). | e2e/out/specs-niivue-viewer.log |
+| C26 | C | EllipticalROI → area + stats | M2 | pass | OHIF Ellipse.spec passes on `/niivue-viewer`: area, mean, min, max, SD match cornerstone (centre-drawn R7 + geometric area R9). | e2e/out/specs-niivue-viewer.log |
+| C27 | C | RectangleROI → area + stats | M2 | pass | OHIF Rectangle.spec passes on `/niivue-viewer`: all stats match (R9 geometric area; the 0.4% gap was voxel-count area, not snapping). | e2e/out/specs-niivue-viewer.log |
+| C28 | C | CircleROI → area + stats | M2 | pass | OHIF Circle.spec passes on `/niivue-viewer`: all stats and radius match (R7 + R9 incl. true-curve voxel mask). | e2e/out/specs-niivue-viewer.log |
 | C29 | C | PlanarFreehandROI → area + stats | M2 | not started | | |
 | C30 | C | SplineROI → area + stats | M2 | not started | | |
 | C31 | C | LivewireContour → area + stats | M2 | not started | | |
