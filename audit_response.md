@@ -283,3 +283,15 @@ Integration 6214c562 (nv-ohif 366 pass incl. the hit regression).
 | 4 | P2 spline test still expects 16 samples | **Fixed** | `shapes.test.ts` expects 80 vertices with control points at 0/20/40/60. My miss: the resolution change was committed without the full core suite. |
 
 Core 2902 pass, nv-ohif 367 pass. (`BUN_RUNTIME_TRANSPILER_CACHE_PATH=0` used throughout.)
+
+# Round 18 — R14 re-review (clear) and R15 (2026-11-16)
+
+R14: no findings; the round-17 corrections verified.
+
+| # | Finding (R15) | Decision | Resolution |
+|---|---|---|---|
+| 1 | P1 a pending localizer load overwrites a replacement series | **Fixed** (nv-ohif `ohif/r15-fixes`) | Loads are cancelled on cleanup and never install volume or frame map afterwards. Regression (stale load after a series swap); removing the guard fails it. |
+| 2 | P1 cross-output jump keeps the old selection; Delete removes it | **Fixed** | The target is selected at once and positioning finishes after the output loads. Your harness: target-b selected, Delete removes target-b. |
+| 3 | P2 renaming an earlier output's measurement loses its image | **Fixed** | Reflection resolves the frame against every output's map (registry `outputFrames`), and an update keeps the row's own image when none holds it. Your repro keeps SOP A and its referencedImageId. |
+
+Pushed on Chris's go: niivue/mono#834 (core, on #827), #835 (nv-ohif, on #828).
