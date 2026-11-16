@@ -233,3 +233,16 @@ External re-review: no actionable findings; all five R12 findings verified resol
 | 2 | P2 refused-SEG-load cleanup coverage lost | **Fixed** | `refusedLoad_notes_andCleanupLeavesOtherDrawingsAlone` restored; removing the refusal branch's `isOwned = false` fails it. |
 
 Prune now removes 19 tests (one restored). niivue 2897 pass; nv-ohif 360 pass; tsc clean. Internal agents not run: the diff is test-only and the external review mutation-checked it. Pushed as one prune commit each on #824, #819 and #825 (Chris approved).
+
+# Round 13 — R13 (angle tools, SR bridge, prompt timing) (2026-11-16)
+
+| # | Finding | Decision | Resolution |
+|---|---|---|---|
+| 1 | P1 angle on an oblique slice reads the axis projection (90° → 53.13°) | **Fixed** (core 7828e80f) | `shapeAngle` takes the plane's slice-2D → mm map; the click handler passes the renderer's plane through the anchor (`slicePlaneEquation` on `tex2mm`/`mm2tex`). Your three-click oblique case, ported against our sources with `tex2mm` set, gives 90.000002°. The test restores its process-wide spy and `window`. |
+| 2 | P2 Angle/CobbAngle omitted from SR export/import | **Fixed** (nv-ohif `ohif/sr-fixes`) | Both mirrored for export; import builds NiiVue angles with the angle from the world points. Browser SR export: Angle NUM 53.13°. |
+| 3 | P1 (carried) import consumes rows into an outgoing volume | **Fixed** | Import keys on the series whose volume finished loading (`loadedSeries`, reset on swap), not the hung display set; the source row is removed only after its NiiVue row exists, else the NiiVue annotation is withdrawn. |
+| 4 | P1 (carried) Rectangle handle order, Circle radius | **Fixed** | Export reorders RectangleROI handles to TL/TR/BL/BR and gives CircleROI radius/perimeter. Browser SR export: rectangle perimeter 341.5 mm (area 8271.7 mm²), circle radius 54.35 mm, no NaN. |
+| 5 | P2 (carried) rotated rectangle/ellipse imported as axis-aligned bounds | **Fixed** | Rotated shapes are declined and stay cornerstone rows. |
+| — | Auto short axis is a construction default | **Agreed, documented** | The 2/3 short axis is cornerstone's placement default, not a measured diameter; it is fixed until handle editing lands. Scorecard C24 notes this. |
+
+Tests: niivue 2901 pass; nv-ohif 365 pass (two focused tests: export layout; angle import + rotated decline). Note: the carried SR findings had not reached this repo before; addressed now.
