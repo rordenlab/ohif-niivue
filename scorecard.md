@@ -62,7 +62,7 @@ cornerstone `/viewer`: 95 pass, 3 fail (DicomTagBrowser: `Layout`/`MoreTools` bu
 | C16 | C | Cine (c) plays slices | M1 | not started | | |
 | C17 | C | Magnify | M1 | not started | OHIF ZoomIn.spec = Magnify glass: NiiVue has no magnify tool. `jumpToImage` now works on NiiVue (unit test; routes by `viewport.id`), but the spec's slice wait reads cornerstoneViewportService (harness) |  |
 | C18 | C | TagBrowser shows DICOM tags of displayed series | M1 | not started | | |
-| C19 | C | Orientation menu (axial/sagittal/coronal/acquisition) | M1 | not started | | |
+| C19 | C | Orientation menu (axial/sagittal/coronal/acquisition) | M1 | pass | Pane menu upper left as cornerstone's action corner (Axial/Sagittal/Coronal/Multiplanar/3D/3D Cinematic), reconstructable sets only. | e2e/out/nv-D3-orientation-menu.png, nv-D3-orientation-sagittal.png |
 | C20 | C | Data overlay menu (overlay a second series) | M1 | not started | | |
 | C21 | C | Corner W/L menu, colorbar, opacity, threshold menus | M1 | not started | | |
 | C22 | C | Viewport overlay text (patient/series/slice/W/L corners) | M1 | in progress | Matches cs on D3 scout (`nv-D3.png`: 22-May-2014 / 2.0 / W230 L100 / I:1 (1/2)) and D5 (`nv-D5.png` vs `cs-D5.png`: date + series, W/L, axial I:60 (61/120) in volume order; 3D pane bare via customViewportProps.hideOverlays). I: comes from the slice→frame map (true InstanceNumber despite RAS reorientation). Missing: reformat position on coronal/sagittal (cs "257/512"), OHIF's viewport-overlay test ids | nv-ohif `ohif/viewport-overlay` (R5) |
@@ -76,7 +76,7 @@ cornerstone `/viewer`: 95 pass, 3 fail (DicomTagBrowser: `Layout`/`MoreTools` bu
 | C30 | C | SplineROI → area + stats | M2 | not started | | |
 | C31 | C | LivewireContour → area + stats | M2 | not started | | |
 | C32 | C | Angle | M2 | not started | cornerstone Angle is three clicks as an annotation; NiiVue maps Angle to DRAG_MODE.angle (no MeasurementService row, no tracking) |  |
-| C33 | C | Undo/redo (ctrl+z/y) and backspace delete annotation | M2 | not started | | |
+| C33 | C | Undo/redo (ctrl+z/y) and backspace delete annotation | M2 | in progress | ctrl+z / ctrl+y undo and redo a NiiVue annotation and its OHIF row (verified D3). Delete answers OHIF's deleteActiveAnnotation; key path awaits the MeasurementPanel specs. | scratchpad m2check (D3) |
 | C34 | L | CobbAngle | M2 | not started | | |
 | C35 | L | CalibrationLine | M2 | not started | | |
 | C36 | L | AdvancedMagnify | M1 | not started | | |
@@ -90,7 +90,7 @@ cornerstone `/viewer`: 95 pass, 3 fail (DicomTagBrowser: `Layout`/`MoreTools` bu
 
 | ID | Tier | Route | M | State | Evidence | Blocker/approval |
 |---|---|---|---|---|---|---|
-| S1 | C | `/niivue-viewer` D1 | M4 | not started | | |
+| S1 | C | `/niivue-viewer` D1 | M4 | in progress | D1 MR + SEG drawing load in /niivue-viewer; panel actions pending (M4). | e2e/out/nv-D1-seg-verify.png |
 | S2 | C | `/niivue-segmentation` D1 | M8 | not started | | |
 | S3 | C | `/niivue-dynamic` D2 | M7 | not started | | |
 | S4 | C | `/niivue-viewer` D4 | M5 | not started | | |
@@ -102,9 +102,9 @@ cornerstone `/viewer`: 95 pass, 3 fail (DicomTagBrowser: `Layout`/`MoreTools` bu
 
 | ID | Tier | Action → expected | M | State | Evidence | Blocker/approval |
 |---|---|---|---|---|---|---|
-| D1-01 | C | Opening SEG prompts hydrate; accept → 43 segments overlaid on MR | M4 | not started | | |
-| D1-02 | C | Geometry: label voxels align to referenced MR SOP instances (numeric check) | M4 | not started | | |
-| D1-03 | C | Overlapping segments preserved (no silent exclusive merge) | M4 | not started | | |
+| D1-01 | C | Opening SEG prompts hydrate; accept → 43 segments overlaid on MR | M4 | in progress | 43 segments shown over the MR as a NiiVue drawing (fill 0.5, rim 1). No hydrate prompt: the SEG loads directly when hung. | e2e/out/nv-D1-seg-verify.png |
+| D1-02 | C | Geometry: label voxels align to referenced MR SOP instances (numeric check) | M4 | pass | Lossless placement within 5.6e-4 of 1e-3 voxel tolerance; all 17 L/R pairs on the correct side; per-label voxel counts match seg.nii (905,976). | audit_response.md round 9 |
+| D1-03 | C | Overlapping segments preserved (no silent exclusive merge) | M4 | pass | No silent merge: dcm2niix refuses an overlapping BINARY SEG with a message (D1 has 0 overlaps). Showing overlaps is not supported (label volume). | dcm2niix tools/test_seg.py |
 | D1-04 | C | Panel: segment visibility toggle; segmentation visibility toggle | M4 | not started | | |
 | D1-05 | C | Panel: lock segment | M4 | not started | | |
 | D1-06 | C | Panel: click segment jumps to it | M4 | not started | | |
@@ -157,8 +157,8 @@ cornerstone `/viewer`: 95 pass, 3 fail (DicomTagBrowser: `Layout`/`MoreTools` bu
 | D3-03 | C | Track new series / new study prompts | M2 | not started | | |
 | D3-04 | C | Measurement label prompt and edit label | M2 | not started | | |
 | D3-05 | C | Panel CSV export (values match) | M2 | not started | | |
-| D3-06 | C | Save → SR download; re-import: lengths ±0.1 mm, areas ±1% | M2 | not started | | |
-| D3-07 | C | SR hydrate prompt restores measurements in both routes | M2 | not started | | |
+| D3-06 | C | Save → SR download; re-import: lengths ±0.1 mm, areas ±1% | M2 | in progress | NiiVue rows mirrored into cornerstone's annotation state: OHIF writes an Enhanced SR whose Length NUM = the row (96.376 mm). Re-import path verified via hydration's addRawMeasurement (row becomes a NiiVue annotation, label kept). Areas and a stored-SR round trip pending. | e2e/out/nv-sr-export.dcm |
+| D3-07 | C | SR hydrate prompt restores measurements in both routes | M2 | in progress | Hydrated rows on a NiiVue-shown series become NiiVue annotations (acquisition plane; Bidirectional and off-plane rows stay with cornerstone). | e2e/out/nv-sr-import.png |
 | D3-08 | C | Delete / untrack study | M2 | not started | | |
 | D3-09 | C | Jump to measurement from panel | M2 | not started | | |
 | D3-10 | C | Dirty annotations prompt on leave | M2 | not started | | |

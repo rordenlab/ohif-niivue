@@ -13,6 +13,8 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   retries: 0,
+  // The base stops at 10 failures under CI; the oracle needs every spec's result.
+  maxFailures: 0,
   timeout: 180_000,
   globalTimeout: 3_600_000,
   outputDir: `../e2e/out/specs-results-${mode}`,
