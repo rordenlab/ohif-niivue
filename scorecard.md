@@ -105,12 +105,12 @@ cornerstone `/viewer`: 95 pass, 3 fail (DicomTagBrowser: `Layout`/`MoreTools` bu
 | D1-01 | C | Opening SEG prompts hydrate; accept → 43 segments overlaid on MR | M4 | in progress | 43 segments shown over the MR as a NiiVue drawing (fill 0.5, rim 1). No hydrate prompt: the SEG loads directly when hung. | e2e/out/nv-D1-seg-verify.png |
 | D1-02 | C | Geometry: label voxels align to referenced MR SOP instances (numeric check) | M4 | pass | Lossless placement within 5.6e-4 of 1e-3 voxel tolerance; all 17 L/R pairs on the correct side; per-label voxel counts match seg.nii (905,976). | audit_response.md round 9 |
 | D1-03 | C | Overlapping segments preserved (no silent exclusive merge) | M4 | pass | No silent merge: dcm2niix refuses an overlapping BINARY SEG with a message (D1 has 0 overlaps). Showing overlaps is not supported (label volume). | dcm2niix tools/test_seg.py |
-| D1-04 | C | Panel: segment visibility toggle; segmentation visibility toggle | M4 | not started | | |
+| D1-04 | C | Panel: segment visibility toggle; segmentation visibility toggle | M4 | pass | OHIF's segmentation panel lists the 43 segments for the NiiVue pane; segment and segmentation visibility reach the drawing. | e2e/out/nv-D1-segpanel-*.png |
 | D1-05 | C | Panel: lock segment | M4 | not started | | |
-| D1-06 | C | Panel: click segment jumps to it | M4 | not started | | |
-| D1-07 | C | Panel: Fill / Outline / Fill & Outline, fill alpha active/inactive, outline width | M4 | not started | | |
-| D1-08 | C | Panel: segment colour shown and editable; rename; delete; collapsed/expanded table | M4 | not started | | |
-| D1-09 | C | Segment statistics shown | M4 | not started | | |
+| D1-06 | C | Panel: click segment jumps to it | M4 | in progress | Click segment centres NiiVue's crosshair on its centre of mass (implemented; browser click check pending). |  |
+| D1-07 | C | Panel: Fill / Outline / Fill & Outline, fill alpha active/inactive, outline width | M4 | in progress | Fill / Outline / Fill & Outline and their opacities reach the drawing; outline width and inactive styling have no NiiVue equivalent yet. |  |
+| D1-08 | C | Panel: segment colour shown and editable; rename; delete; collapsed/expanded table | M4 | in progress | Colour shown and editable (segment 2 recoloured in all planes), rename updates labels; delete segment/segmentation not yet. | e2e/out/nv-D1-segpanel-after.png |
+| D1-09 | C | Segment statistics shown | M4 | in progress | Voxel count and volume (mm³, panel shows no unit). |  |
 | D1-10 | C | Save → CSV report (values match panel) | M8 | not started | | |
 | D1-11 | C | Save → DICOM SEG round-trip (exact NiiVue→NiiVue; Dice ≥ 0.99 in cornerstone) | M8 | not started | | |
 | D1-12 | C | Save → DICOM RTSS round-trip | M8 | not started | | |
