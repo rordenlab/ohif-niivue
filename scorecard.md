@@ -73,8 +73,8 @@ cornerstone `/viewer`: 95 pass, 3 fail (DicomTagBrowser: `Layout`/`MoreTools` bu
 | C27 | C | RectangleROI → area + stats | M2 | pass | OHIF Rectangle.spec passes on `/niivue-viewer`: all stats match (R9 geometric area; the 0.4% gap was voxel-count area, not snapping). | e2e/out/specs-niivue-viewer.log |
 | C28 | C | CircleROI → area + stats | M2 | pass | OHIF Circle.spec passes on `/niivue-viewer`: all stats and radius match (R7 + R9 incl. true-curve voxel mask). | e2e/out/specs-niivue-viewer.log |
 | C29 | C | PlanarFreehandROI → area + stats | M2 | not started | | |
-| C30 | C | SplineROI → area + stats | M2 | not started | | |
-| C31 | C | LivewireContour → area + stats | M2 | not started | | |
+| C30 | C | SplineROI → area + stats | M2 | in progress | SplineROI: click near the first point closes (isClickToPlace), row area-only; area 38947 vs cornerstone 38963 mm² with 16 samples/segment, ~38961 with 20 (now core default). Spec's exact integer check still differs by ~2 mm². In-progress context menu and SVG handle counts not applicable/pending. | e2e/out/specs-niivue-viewer.log |
+| C31 | C | LivewireContour → area + stats | M2 | in progress | LivewireContour: closes near first point; area-only row 30271 vs cornerstone 30412 mm² (0.46%; different edge-snapping). In-progress context menu and SVG handle counts not applicable/pending. | e2e/out/specs-niivue-viewer.log |
 | C32 | C | Angle | M2 | pass | OHIF Angle.spec passes (53.1°): core measureAngle, 3 clicks. | e2e/out/specs-niivue-viewer.log |
 | C33 | C | Undo/redo (ctrl+z/y) and backspace delete annotation | M2 | pass | Undo/redo through OHIF's own history (cornerstone DefaultHistoryMemo, toolbar buttons and ctrl+z/y): NiiVue edits are memos there (core annotationHistoryPush). Delete/Backspace and panel/context-menu deletes are undoable. | scratchpad m2check; e2e/out/specs-niivue-viewer.log |
 | C34 | L | CobbAngle | M2 | pass | OHIF CobbAngle.spec passes (1.66°): core measureCobbAngle, 4 clicks. | e2e/out/specs-niivue-viewer.log |
