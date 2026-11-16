@@ -1,0 +1,22 @@
+// Copied into viewers/ by scripts/patch-viewers.mjs. Runs OHIF's own specs
+// against the running rig (dev server :3000, mirror :5050): no web server, no
+// warm-up study (not mirrored), one worker, screenshots recorded, not compared.
+import { defineConfig, devices } from '@playwright/test'
+import base from './playwright.config'
+
+const mode = process.env.OHIF_VIEWER_MODE ?? 'viewer'
+
+export default defineConfig({
+  ...base,
+  globalSetup: undefined,
+  webServer: undefined,
+  fullyParallel: false,
+  workers: 1,
+  retries: 0,
+  timeout: 180_000,
+  globalTimeout: 3_600_000,
+  outputDir: `../e2e/out/specs-results-${mode}`,
+  reporter: [['json', { outputFile: `../e2e/out/specs-${mode}.json` }], ['line']],
+  use: { ...base.use, baseURL: 'http://localhost:3000', video: 'off', trace: 'off' },
+  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], deviceScaleFactor: 1 } }],
+})

@@ -43,3 +43,83 @@ Internal agents, this round:
 # Round 3 (2026-11-15)
 
 No actionable findings; the reviewer confirmed all three round-2 fixes (5-case baseline fault injection, cold-store thumbnail 403 stored while 429/500 throw, installed `nv-ohif +89c8b926` bundle contains the overlay release). Nothing to change.
+
+# Round 4 — R4, R5 and the OHIF spec harness (2026-11-15)
+
+| # | Finding | Decision | Resolution |
+|---|---|---|---|
+| 1 | P1 `specs.sh` exits 0 after failing runs | **Fixed** | Collects every Playwright exit status and each summary's status, deletes the mode's old JSON before running (so a stale report can't be summarized), and exits 1 on any failure or missing report. Fault injection (failing Playwright, no report) → exit 1. The edit waited until the running 40-spec job finished, because `sh` reads scripts incrementally. |
+| 2 | P2 second mode deletes the first mode's screenshots | **Fixed** | `outputDir` is now `e2e/out/specs-results-<mode>`. |
+| 3 | P2 dcm2niix-only repack skips the rspack cache clear | **Fixed** | `repack.sh` has one tail for every package mix: cache clear, then setup. There is no early exit. |
+| 4 | P2 linked panes keep stale W/L readouts | **Fixed** (nv-ohif `ohif/viewport-overlay`) | The readout refreshes on `locationChange` (core sync) as well as `volumeUpdated`, setting state only when values change. Browser check: an axial drag on D5 updates all three MPR readouts (W1940/L1470, `e2e/out/nv-D5-linked.png`). Also found there: the 3D pane showed a readout over the orientation cube. It now honours HP `hideOverlays`, as cornerstone does. |
+| — | Verification gap: screenshot-only specs prove nothing about the image | **Agreed** | scorecard C10 (RotateRight) reworded: the spec completing is not rotation parity. specs.sh documents this. |
+
+R4 independently confirmed (synthetic parallel/orthogonal/`-m y` cases), thank you.
+
+Internal agents, this round:
+- **Bugs agent:** no new defects. Noted that the DICOM window now applies only after dcm2niix conversion. That's intended: the other load path is NIfTI URL display sets, which have no DICOM window.
+- **Refactor agent, all declined:**
+  - Drop the JSON summary: it is now what makes the exit code correct (finding 1).
+  - Drop the contrast glyph: Chris asked for OHIF's look.
+  - Prune old tarballs: they keep rollback possible.
+  - Pass `trackNiivueWindowLevel`'s result: it returns undefined on the first observation, so the readout would miss its seed.
+  - Drop the YAML guards: they prevent the round-1 hang.
+
+Full spec-oracle result (both modes, before these fixes): cs 95/98, NiiVue 55/98, with root causes mapped in `scorecard.md` → "OHIF spec oracle".
+
+# Round 5 — round-four corrections (2026-11-16)
+
+| # | Finding | Decision | Resolution |
+|---|---|---|---|
+| 1 | P1 multi-package repack succeeds after an earlier build fails | **Fixed** | `repack.sh` builds then packs each package as separate statements with `|| { ...; exit 1; }` (set -e is suspended left of `&&`). Fault injection (stubbed `bunx` failing `niivue`, then `nv-ohif` OK): exit 1, `build niivue failed`, no tarball written, setup not run. Success path (stubbed): exit 0, `+sha` tarball written. |
+| 2 | P2 hideOverlays read at the wrong level | **Already fixed** | `NiivueViewport.tsx:749` reads `viewportOptions.customViewportProps.hideOverlays`; `ohif-types.ts:63` types it. Installed in the rig since the iter-17 repack. |
+
+Internal agents, round 5:
+- **Bugs agent, fixed:**
+  - Core click-to-place (mono `ohif/click-to-place` 996ed2f1):
+    - Escape now drops a parked start.
+    - A click is judged in screen space (≤3 CSS px between press and release), not in mm, so thick slices and zoom no longer change it.
+    - A press on the slice of a parked start resumes it ahead of the selection hit-test, so a stale start can't survive a selection.
+    - New e2e case; annotation e2e 30/0, core unit 2879/0.
+  - nv-ohif (`ohif/nv-ohif-followups` fa7c0fd8):
+    - `jumpToImage` with no instance SOP returns instead of matching an unmapped frame slot (test added).
+    - `dicomWindow` looks up only the 3 instances it compares.
+  - The rig's OHIF-spec render wait now requires every NiiVue pane to carry `data-loaded` (new nv-ohif attribute, 28a3d141), not just a canvas. `patchFile` now patches from the pinned HEAD, so edits re-apply.
+  - `specs.sh` exits 1 when no spec matches, instead of running OHIF's whole suite.
+- **Bugs agent, declined:** the dcm2niix dirty check that ignores untracked files and submodules. The QA submodules are deliberately symlinked in the worktree (they would always read dirty), and neither affects the WASM build. Tracked changes still refuse.
+- **Bugs agent, done (R6):** the rubber-band preview while a start is parked (996ed2f1), plus ipyniivue codegen (4bda83e0).
+- **Refactor agent:**
+  - Done: the `specs.config.ts` `mode` const and the `repack.sh` PKGS filter.
+  - Checked, no change: OHIF's `addRawMeasurement` fires only `RAW_MEASUREMENT_ADDED`, so subscribing to both events (as cornerstone does) never tracks twice.
+  - Declined as churn: `setIfChanged`, the duplicate `InstanceNumber`, and the empty-branch reshapes.
+
+# Round 6 — R7 and R8 (2026-11-16)
+
+External audit: no code findings. Packaging advice followed:
+- **R8:** `9915a673` cherry-picked onto `origin/main` as `feat/rgb-slide-window`. tsc 0, unit 2879/0, `slide-rgb-window.spec` 4/4, biome 0; codegen leaves the tree clean.
+- **R7:** core commit on #815's head as `feat/annotation-drawn-from-center`, bindings regenerated on that base. Unit 2880/0, annotation e2e 31/0, biome 0. It retargets to main after #815 merges. The nv-ohif opt-in stays in the nv-ohif follow-up.
+- The plane + ICC + window check (now covered by the auditor's reproducer) passed on both backends, thank you.
+
+Internal agents, round 6:
+- **Bugs, fixed:**
+  - nv-ohif (7542dc0d): `data-loaded` was set before the volume loaded, so specs could pass on an empty pane, and it stayed set after a failed load. It is now set in `seedWindowLevel` (both volume routes) and after the WSI mount.
+  - nv-ohif (7542dc0d): the orientation menu stayed hidden when it mounted under a resting pointer (`:hover` check).
+  - nv-ohif (7542dc0d): ROI rows without a modality unit had a trailing space.
+  - `import.mjs`:
+    - UIDs must be digits and dots, so a crafted UID can't overwrite another study's keys.
+    - A folder holding two studies is refused.
+    - Non-DICOM files are skipped instead of aborting the import.
+- **Bugs, declined:** "`checkForScreenshot` patch ignores clip". OHIF's helper already swaps the locator for the page when a clip is set (`checkForScreenshot.ts:111-114`), and `page.screenshot` honours `clip`/`fullPage`.
+- **Refactor, done:**
+  - `data-*` keys are kebab-case (`dataset` reads them back camelCase), so the rig's stats patch is one map with no per-stat special cases; the unused `data-tool` is dropped.
+  - `roundNumber` uses log10.
+  - `import.mjs`: `zlib.crc32`, frames decoded once, shared downsample, fixed multipart boundary.
+- **Refactor, declined:**
+  - A shared `/studies` index helper: two call sites, different merge rules.
+  - CSS `:hover` for the menu: inline styles can't express it.
+- **Checks:**
+  - nv-ohif tests 353/0.
+  - OHIF Length.spec passes on NiiVue after the repack (integration 7542dc0d).
+  - Circle is within 0.1% (exact-text assert).
+  - nv-D3 opens clean with the stricter load signal.
+  - A cold-store import passes the PNG CRC check and skips a README.

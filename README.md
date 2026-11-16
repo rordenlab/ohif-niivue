@@ -12,6 +12,7 @@ Local rig for evaluating NiiVue (`@niivue/nv-ohif`) as an OHIF viewport. It runs
 
 ```sh
 node scripts/mirror.mjs mirror          # all studies -> data/ (resumable); `verify` re-hashes
+node scripts/import.mjs <dicom dir>     # a local study (e.g. dcm_qa_ct Philips S21610, gantry tilt) -> data/
 sh scripts/setup.sh                     # worktree viewers/, tarballs, patch, install (idempotent)
 node scripts/serve.mjs &                # offline DICOMweb on 127.0.0.1:5050 (--record fetches misses)
 (cd viewers/platform/app && APP_CONFIG=config/niivue4ohif.js npx -y pnpm@12.8.1 run dev)   # :3000
@@ -48,6 +49,8 @@ Why: OHIF consumes packed tarballs, not symlinks (bundled duplicates break float
 - `ACTIONS='click x y; drag x1 y1 x2 y2; wheel x y N; key K; shot NAME'` page-px steps; `shot` saves `<name>-<NAME>.png`.
 
 `sh e2e/baseline.sh` runs all 16 URLs (8 cs, 8 nv) -> `e2e/out/baseline.jsonl`, prints a summary and SHAs, exits 1 if any case has no result or a problem not matching its `KNOWN` pattern (only `cs-D2`: OHIF's own React `Fragment` warning; anything else on that route still fails).
+
+`e2e/specs.sh [viewer] [niivue-viewer]` runs OHIF's **own Playwright specs** (`viewers/tests`, only those whose study is mirrored, 40 today) against the rig in each mode, with screenshots recorded (`OHIF_SCREENSHOTS=record`) rather than compared to cornerstone's pixels; their functional and numeric assertions still run. Results: `e2e/out/specs-<mode>.json/.log`, screenshots in `e2e/out/specs-results-<mode>/`; exits 1 on any failing spec or missing report. A pass proves the actions and assertions ran, not pixel parity (review the screenshots). Latest: cs 95/98, NiiVue 55/98 (see scorecard "OHIF spec oracle"). `SPECS="A.spec.ts B.spec.ts"` limits the run.
 
 `node e2e/sheet.mjs` builds `e2e/out/index.html`: cornerstone left, NiiVue right.
 

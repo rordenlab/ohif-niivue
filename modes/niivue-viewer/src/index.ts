@@ -26,8 +26,17 @@ export const niivue = {
   unsupportedEvaluator: 'evaluate.niivue.unsupported',
 };
 
+// Mirrors OHIF's longitudinal mode (route /viewer): measurement tracking, with
+// its tracked series list and measurements panel; nv-ohif forwards NiiVue
+// measurements to the tracker in place of the tracked cornerstone viewport.
+export const tracked = {
+  measurements: '@ohif/extension-measurement-tracking.panelModule.trackedMeasurements',
+  thumbnailList: '@ohif/extension-measurement-tracking.panelModule.seriesList',
+};
+
 export const extensionDependencies = {
   ...basicDependencies,
+  '@ohif/extension-measurement-tracking': '^3.0.0',
   '@niivue/nv-ohif': '^1.0.0',
 };
 
@@ -41,6 +50,8 @@ export const niivueLayout = {
   ...basicLayout,
   props: {
     ...basicLayout.props,
+    leftPanels: [tracked.thumbnailList],
+    rightPanels: [cornerstone.segmentation, tracked.measurements],
     viewports: [
       {
         namespace: niivue.viewport,
@@ -143,7 +154,7 @@ export const modeInstance = {
         'Zoom',
         'Pan',
         'WindowLevel',
-        'NiivueViews',
+        // Views live in each pane's upper-left orientation menu, as cornerstone's.
         'NiivueWindowLevel',
         'NiivueColormap',
         'NiivueClip',

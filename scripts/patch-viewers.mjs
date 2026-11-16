@@ -1,5 +1,6 @@
 // Idempotently wire rig modes + packed NiiVue tarballs into the viewers/ worktree.
 import { cpSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
 const rig = new URL('..', import.meta.url).pathname
 const vw = rig + 'viewers/'
 
@@ -36,4 +37,57 @@ while (ws.includes(START)) ws = ws.slice(0, ws.indexOf(START)) + ws.slice(ws.ind
 ws = ws.replace('overrides:\n', 'overrides:\n' + block)
 if (!ws.includes('cbor-extract')) ws = ws.replace('allowBuilds:\n', 'allowBuilds:\n  cbor-extract: false\n')
 writeFileSync(wsPath, ws)
+// OHIF's own Playwright specs as the parity oracle (e2e/specs.sh): map their 'viewer'
+// mode to a NiiVue route, and record screenshots instead of comparing them to
+// cornerstone's pixels (their functional and numeric assertions still run).
+// Patches the pinned (HEAD) file, so editing a patch here re-applies cleanly.
+const patchFile = (file, from, to) => {
+  const src = execFileSync('git', ['-C', vw, 'show', `HEAD:${file}`], { encoding: 'utf8' })
+  if (!src.includes(from)) throw new Error(`patch anchor missing in ${file}`)
+  writeFileSync(vw + file, src.replaceAll(from, to))
+}
+patchFile('tests/utils/visitStudy.ts', "const mode = options.mode || 'viewer';",
+  "const mode = (options.mode || 'viewer') === 'viewer' ? process.env.OHIF_VIEWER_MODE || 'viewer' : options.mode;")
+patchFile('tests/utils/checkForScreenshot.ts', '      await expect(locator).toHaveScreenshot(screenshotPath, {',
+  `      if (process.env.OHIF_SCREENSHOTS === 'record') {
+        await locator.screenshot({ path: path.join(testOutputDir, screenshotPath), clip, fullPage });
+        return true;
+      }
+      await expect(locator).toHaveScreenshot(screenshotPath, {`)
+// Their render waits poll cornerstone's rendering engines, which a page of only
+// NiiVue panes (data-viewport-id) does not have; wait for every pane's data-loaded.
+patchFile('tests/utils/waitForViewportsRendered.ts', `      if (!viewports.length) {
+        return false;
+      }`, `      if (!viewports.length) {
+        const panes = [...document.querySelectorAll('[data-viewport-id]')];
+        return panes.length > 0 && panes.every(p => p.hasAttribute('data-loaded'));
+      }`)
+// OHIF's stat assertions read cornerstone's annotation state and SVG labels. A
+// NiiVue pane exposes each annotation's values as hidden data-* (nv-ohif
+// MeasurementData): read those instead, so specs compare the numbers; the panel
+// rows are still asserted, only the SVG label check (none on a canvas) is skipped.
+patchFile('tests/utils/getAnnotationStats.ts',
+  `const all = cornerstoneTools?.annotation?.state?.getAllAnnotations?.() ?? [];`,
+  `const cs = cornerstoneTools?.annotation?.state?.getAllAnnotations?.() ?? [];
+        const all = cs.length ? cs : [...document.querySelectorAll('[data-measurements] [data-annotation-id]')].map(e => {
+          const d = e.dataset;
+          return {
+            annotationUID: d.annotationId,
+            metadata: { toolName: d.toolName },
+            // data-std-dev etc. read back camelCase; every key but the ids is a number.
+            data: { cachedStats: { niivue: { ...Object.fromEntries(Object.entries(d).filter(([k]) => !/^(annotationId|toolName)$/.test(k)).map(([k, v]) => [k, Number(v)])), unit: 'mm', areaUnit: 'mm\u00b2' } } },
+          };
+        });`)
+patchFile('tests/utils/expectAnnotationText.ts',
+  `  await expect(svgLines).toHaveCount(expectedSvgLines.length);
+  for (let i = 0; i < expectedSvgLines.length; i++) {
+    await expect(svgLines.nth(i)).toHaveText(expectedSvgLines[i]);
+  }`,
+  `  if (!annotation.targetIds.includes('niivue')) {
+    await expect(svgLines).toHaveCount(expectedSvgLines.length);
+    for (let i = 0; i < expectedSvgLines.length; i++) {
+      await expect(svgLines.nth(i)).toHaveText(expectedSvgLines[i]);
+    }
+  }`)
+cpSync(rig + 'e2e/specs.config.ts', vw + 'playwright.niivue.config.ts')
 console.log('patched:', modes.join(', '), '|', [...latest.values()].join(', '))

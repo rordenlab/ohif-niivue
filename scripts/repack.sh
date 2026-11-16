@@ -1,22 +1,34 @@
 #!/bin/sh
-# Build + pack mono-ohif packages (default: nv-ohif) at their committed HEAD into
-# tarballs/<pkg>-<version>+<sha>.tgz (a fresh name, so pnpm never reuses a stale
-# tarball), then rerun setup. Restart the dev server afterwards.
+# Build + pack packages at their committed HEAD into tarballs/<pkg>-<version>+<sha>.tgz
+# (a fresh name, so pnpm never reuses a stale tarball), then rerun setup.
+# Restart the dev server afterwards. Packages: mono-ohif ones (default nv-ohif)
+# and/or `dcm2niix` (WASM, built in its worktree with its pinned pixi toolchain).
 set -e
 RIG=$(cd "$(dirname "$0")/.." && pwd)
 MONO=${MONO:-$HOME/src/mono-ohif}
+DCM2NIIX=${DCM2NIIX:-$HOME/src/dcm2niix-ohif}
 PKGS=${*:-nv-ohif}
-[ -d "$MONO" ] || { echo "no mono worktree at $MONO (git -C ~/src/mono worktree add $MONO ohif/integration)"; exit 1; }
-[ -z "$(git -C "$MONO" status --porcelain)" ] || { echo "$MONO is dirty; commit first"; exit 1; }
-SHA=$(git -C "$MONO" rev-parse --short HEAD)
 mkdir -p "$RIG/tarballs"
-cd "$MONO"
-for p in $PKGS; do bunx nx build "$p" --skip-nx-cache >/dev/null; done
-TMP=$(mktemp -d)
-for p in $PKGS; do (cd "packages/$p" && bun pm pack --destination "$TMP" >/dev/null); done
-for f in "$TMP"/*.tgz; do mv "$f" "$RIG/tarballs/$(basename "$f" .tgz)+$SHA.tgz"; done
-rmdir "$TMP"
+case " $PKGS " in *" dcm2niix "*)
+  [ -z "$(git -C "$DCM2NIIX" status --porcelain --ignore-submodules=all | grep -v '^?? ')" ] || { echo "$DCM2NIIX is dirty; commit first"; exit 1; }
+  (cd "$DCM2NIIX" && pixi run wasm >/dev/null && cd js && f=$(npm pack --silent | tail -1) && mv "$f" "$RIG/tarballs/${f%.tgz}+$(git rev-parse --short HEAD).tgz")
+  echo "packed dcm2niix @ $(git -C "$DCM2NIIX" rev-parse --short HEAD)"
+  PKGS=$(for p in $PKGS; do [ "$p" = dcm2niix ] || printf '%s ' "$p"; done) ;;
+esac
+if [ -n "$PKGS" ]; then
+  [ -d "$MONO" ] || { echo "no mono worktree at $MONO (git -C ~/src/mono worktree add $MONO ohif/integration)"; exit 1; }
+  [ -z "$(git -C "$MONO" status --porcelain)" ] || { echo "$MONO is dirty; commit first"; exit 1; }
+  SHA=$(git -C "$MONO" rev-parse --short HEAD)
+  TMP=$(mktemp -d)
+  # `|| exit 1`: set -e is suspended on the left of `&&`, so a failed build would be skipped silently.
+  for p in $PKGS; do
+    (cd "$MONO" && bunx nx build "$p" --skip-nx-cache >/dev/null) || { echo "build $p failed"; rm -rf "$TMP"; exit 1; }
+    (cd "$MONO/packages/$p" && bun pm pack --destination "$TMP" >/dev/null) || { echo "pack $p failed"; rm -rf "$TMP"; exit 1; }
+  done
+  for f in "$TMP"/*.tgz; do mv "$f" "$RIG/tarballs/$(basename "$f" .tgz)+$SHA.tgz"; done
+  rmdir "$TMP"
+  echo "packed $PKGS @ $SHA"
+fi
 # rspack's filesystem cache trusts node_modules by package version, which a repack keeps.
 rm -rf "$RIG/viewers/platform/app/src/node_modules/.cache/rspack"
-echo "packed $PKGS @ $SHA"
 [ -n "$NO_SETUP" ] || sh "$RIG/scripts/setup.sh"

@@ -26,6 +26,7 @@ sh e2e/baseline.sh                            # 16 URLs; exit 1 = missing result
 WAIT=12000 SERIES='...' ACTIONS='...' node e2e/open.mjs <name> <path>
 node e2e/sheet.mjs                            # e2e/out/index.html side-by-side
 node scripts/mirror.mjs verify                # data integrity
+node scripts/import.mjs <dicom dir>           # local study into the store (e.g. Philips gantry tilt); restart serve.mjs
 ```
 
 ## Gotchas (hard-won)
@@ -43,3 +44,7 @@ node scripts/mirror.mjs verify                # data integrity
 - nv-ohif's RetrieveInstance 403 probe is expected (falls back to frames).
 - Versions/SHAs of a run: `data/rig-versions.txt` (written by setup): source HEAD and the tarballs actually installed (their `+sha`) can differ. Repack after merging into integration, or evidence is attributed to code not installed.
 - Mirror stores only 200, plus 403/404 on `/instances/` and `/thumbnail` keys (RTSTRUCT/SR series have none); anything else throws and is retried. Test mirror changes against a cold store: `NIIVUE4OHIF_DATA=<tmp> node scripts/mirror.mjs mirror D4`.
+- OHIF's own specs are the parity oracle: `e2e/specs.sh viewer niivue-viewer`. patch-viewers patches the worktree's `tests/utils/visitStudy.ts` (`OHIF_VIEWER_MODE`) and `checkForScreenshot.ts` (`OHIF_SCREENSHOTS=record`). OHIF page objects find panes by `data-viewportid`; tracking specs need a longitudinal-style mode.
+- Imported (local) studies are not in `studies.json` (mirror would fetch them); `mirror` keeps them in the `/studies` index. Philips tilt S21610: `/viewer?StudyInstanceUIDs=1.3.46.670589.33.1.15053592413351079234.27718218421047494460&initialSeriesInstanceUID=<series 301 UID>`.
+- NiiVue panes expose `data-loaded` (display set shown) and hidden `[data-measurements] [data-annotation-id]` spans (values in mm, `data-tool-name` = OHIF tool). patch-viewers makes OHIF's render wait require `data-loaded` and its stat helpers read those spans (SVG label check skipped for NiiVue only); patches apply to the pinned HEAD file, so editing them re-applies.
+- NVSlide draws JPEG/RGBA bitmap tiles as decoded: channel windows don't reach them until core X12a lands.

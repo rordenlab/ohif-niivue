@@ -69,7 +69,11 @@ async function mirror(ids) {
   const r = await fetch(REMOTE + '/studies', { headers: { Accept: JSON_ACCEPT } })
   if (!r.ok) throw new Error(`${r.status} /studies`)
   const mirrored = new Set(Object.values(STUDIES).filter(uid => manifest.has(`/studies/${uid}/series`)))
-  const local = (await r.json()).filter(s => mirrored.has(v(s, '0020000D')))
+  const remote = await r.json()
+  const remoteUids = new Set(remote.map(s => v(s, '0020000D')))
+  // Studies added by import.mjs are not on the remote: keep them.
+  const imported = manifest.has('/studies') ? JSON.parse(read('/studies')).filter(s => !remoteUids.has(v(s, '0020000D'))) : []
+  const local = [...remote.filter(s => mirrored.has(v(s, '0020000D'))), ...imported]
   put(manifest, '/studies', 200, JSON_ACCEPT, Buffer.from(JSON.stringify(local)))
   console.log(`study index: ${local.length} studies`)
 }

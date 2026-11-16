@@ -26,11 +26,25 @@ Offline, fresh browser context, all non-local requests blocked. "Problems" = con
 
 Re-run after audit (integration 89c8b926): all 16 URLs incl. declared-gap stub routes `/niivue-segmentation` (M8), `/niivue-dynamic` (M7), `/niivue-tmtv` (M6), `/niivue-microscopy` (M3) load the generic NiiVue viewer; 15 ok + declared cs-D2; 0 server misses. Mirror verified: 85,644 entries, 0 checksum mismatches. Data limitation: D7 SOP …1640839140973.7.0 frame 7636 is a 403 upstream too (replayed as 403).
 
+## OHIF spec oracle (2026-11-15, `e2e/specs.sh`, 40 mirrored specs / 98 tests)
+
+cornerstone `/viewer`: 95 pass, 3 fail (DicomTagBrowser: `Layout`/`MoreTools` buttons not found; reference-side harness issue). NiiVue `/niivue-viewer`: 55 pass, 43 fail → **60 / 38** after `invertViewport` and adapting OHIF's cornerstone-only render wait (iter 15). The newly passing SEG/RT hydration specs run in OHIF's own SEG/RT viewports (the NiiVue mode leaves those SOP classes to cornerstone), so they are not NiiVue evidence. Screenshots are recorded, not compared: a pass proves the actions and assertions ran, not pixel parity.
+
+| NiiVue failures | Root cause | Rows / milestone |
+|---|---|---|
+| 22 | Longitudinal tracking absent: `prompt-begin-tracking-yes-btn` (11), `trackedMeasurements-btn` (5), `viewport-notification` (6) | D3-01..10, C23–C33 (M2: mirror longitudinal + nv-ohif TRACK_SERIES bridge) |
+| 5 | MPR specs `page.waitForFunction` on cornerstone internals (mpr2, *ThenMPR, SEGHydration*) | check whether harness-only; D5/D1/D4 |
+| 6 | Livewire/Spline: cornerstone SVG annotation layer handles (4) and viewport context-menu Delete (2) | C30/C31 (context menu = gap; svg-layer = harness assumption) |
+| 3 | `dataOverlayMenu` buttons missing on NiiVue panes | C20 |
+| 1 | `viewport-overlay-bottom-right` instance number | C22 |
+| 1 / 1 / 1 | Invert disabled / Probe disabled / `jumpToImage` "Unsupported viewport type" | C14 / C15 / C17 |
+| 3 | DicomTagBrowser `Layout`/`MoreTools` (also fails on cs) | C18 (harness) |
+
 ## Common (`/viewer` vs `/niivue-viewer`, D3 study)
 
 | ID | Tier | Action → expected | M | State | Evidence | Blocker/approval |
 |---|---|---|---|---|---|---|
-| C01 | C | Default HP hangs 1x1, series list shows all series, drag a thumbnail → viewport loads it | M1 | not started | | |
+| C01 | C | Default HP hangs 1x1, series list shows all series, drag a thumbnail → viewport loads it | M1 | pass | `nv-D3.png` vs `cs-D3.png`: default scout (2 orthogonal CT localizers) shows the coronal localizer in its plane with its own DICOM window; series list + thumbnail hang as in cs | dcm2niix `ohif/ct-orient-stack` c6e1a13 (R4), nv-ohif `ohif/single-image` (R5) |
 | C02 | C | Zoom tool drag zooms | M1 | not started | | |
 | C03 | C | Pan tool drag pans | M1 | not started | | |
 | C04 | C | TrackballRotate rotates 3D viewport | M1 | not started | | |
@@ -39,29 +53,29 @@ Re-run after audit (integration 89c8b926): all 16 URLs incl. declared-gap stub r
 | C07 | C | Layout selector changes grid (1x1, 1x2, 2x2, MPR) | M1 | not started | | |
 | C08 | C | Crosshairs: click moves linked viewports, reference lines shown | M1 | not started | | |
 | C09 | C | Reset restores view | M1 | not started | | |
-| C10 | C | Rotate right / flip horizontal (r, l, h, v hotkeys) | M1 | not started | | |
+| C10 | C | Rotate right / flip horizontal (r, l, h, v hotkeys) | M1 | in progress | OHIF RotateRight.spec completes on `/niivue-viewer`, but with screenshots recorded the spec asserts nothing about the image: rotation parity still needs image review / a state assertion. FlipHorizontal blocked by the MoreTools harness issue (also fails on cs) |  |
 | C11 | C | ImageSliceSync syncs slices across viewports | M1 | not started | | |
 | C12 | C | ReferenceLines toggle | M1 | not started | | |
-| C13 | C | StackScroll drag + wheel + up/down/home/end scroll slices | M1 | not started | | |
-| C14 | C | Invert (i) | M1 | not started | | |
-| C15 | C | Probe shows value at point (HU) | M2 | not started | | |
+| C13 | C | StackScroll drag + wheel + up/down/home/end scroll slices | M1 | in progress | Wheel scroll works (`nv-D5-scroll.png`); OHIF `jumpToImage` (home/end/first/last) implemented via the slice→frame map (unit test). Up/down/home/end hotkeys not yet checked in the browser |  |
+| C14 | C | Invert (i) | M1 | pass | OHIF Invert.spec passes on `/niivue-viewer`; recorded `specs-results-niivue-viewer/Invert-*/invertDisplayedCorrectly.png` reviewed: grayscale inverted. Reset clears it (unit test) | nv-ohif `ohif/tool-commands` (R5 scope) |
+| C15 | C | Probe shows value at point (HU) | M2 | not started | OHIF Probe.spec: `Probe` disabled on NiiVue |  |
 | C16 | C | Cine (c) plays slices | M1 | not started | | |
-| C17 | C | Magnify | M1 | not started | | |
+| C17 | C | Magnify | M1 | not started | OHIF ZoomIn.spec = Magnify glass: NiiVue has no magnify tool. `jumpToImage` now works on NiiVue (unit test; routes by `viewport.id`), but the spec's slice wait reads cornerstoneViewportService (harness) |  |
 | C18 | C | TagBrowser shows DICOM tags of displayed series | M1 | not started | | |
 | C19 | C | Orientation menu (axial/sagittal/coronal/acquisition) | M1 | not started | | |
 | C20 | C | Data overlay menu (overlay a second series) | M1 | not started | | |
 | C21 | C | Corner W/L menu, colorbar, opacity, threshold menus | M1 | not started | | |
-| C22 | C | Viewport overlay text (patient/series/slice/W/L corners) | M1 | not started | | |
-| C23 | C | Length measure → panel row with mm | M2 | not started | | |
-| C24 | C | Bidirectional → long/short axis mm | M2 | not started | | |
+| C22 | C | Viewport overlay text (patient/series/slice/W/L corners) | M1 | in progress | Matches cs on D3 scout (`nv-D3.png`: 22-May-2014 / 2.0 / W230 L100 / I:1 (1/2)) and D5 (`nv-D5.png` vs `cs-D5.png`: date + series, W/L, axial I:60 (61/120) in volume order; 3D pane bare via customViewportProps.hideOverlays). I: comes from the slice→frame map (true InstanceNumber despite RAS reorientation). Missing: reformat position on coronal/sagittal (cs "257/512"), OHIF's viewport-overlay test ids | nv-ohif `ohif/viewport-overlay` (R5) |
+| C23 | C | Length measure → panel row with mm | M2 | pass | OHIF Length.spec passes on `/niivue-viewer`: value parity 278 mm via pane `data-*` (nv-ohif MeasurementData) + panel row; rig patch reads NiiVue values in `getAnnotationStats`, skips only the SVG label check (canvas has none). | e2e/out/specs-niivue-viewer.log |
+| C24 | C | Bidirectional → long/short axis mm | M2 | not started | cornerstone Bidirectional auto-creates the short axis from two clicks; NiiVue needs a second drag (gap) |  |
 | C25 | C | ArrowAnnotate with label | M2 | not started | | |
-| C26 | C | EllipticalROI → area + stats | M2 | not started | | |
-| C27 | C | RectangleROI → area + stats | M2 | not started | | |
-| C28 | C | CircleROI → area + stats | M2 | not started | | |
+| C26 | C | EllipticalROI → area + stats | M2 | in progress (within tolerance) | Centre-drawn (R7 `annotationIsDrawnFromCenter`): 16864 vs cs 16778 mm² (0.5%, within ±1%); rows match cs layout. Spec asserts exact text, so still fails. Residual likely voxel-centre snapping of the clicks (nv-ohif `isSnapToVoxelCenters`). | e2e/out/specs-niivue-viewer.log |
+| C27 | C | RectangleROI → area + stats | M2 | in progress (within tolerance) | 16020 vs cs 15959 mm² (0.4%, within ±1%); same residual as C26. | e2e/out/specs-niivue-viewer.log |
+| C28 | C | CircleROI → area + stats | M2 | in progress (within tolerance) | Centre + rim (R7): 13756 vs cs 13741 mm² (0.1%, within ±1%). | e2e/out/specs-niivue-viewer.log |
 | C29 | C | PlanarFreehandROI → area + stats | M2 | not started | | |
 | C30 | C | SplineROI → area + stats | M2 | not started | | |
 | C31 | C | LivewireContour → area + stats | M2 | not started | | |
-| C32 | C | Angle | M2 | not started | | |
+| C32 | C | Angle | M2 | not started | cornerstone Angle is three clicks as an annotation; NiiVue maps Angle to DRAG_MODE.angle (no MeasurementService row, no tracking) |  |
 | C33 | C | Undo/redo (ctrl+z/y) and backspace delete annotation | M2 | not started | | |
 | C34 | L | CobbAngle | M2 | not started | | |
 | C35 | L | CalibrationLine | M2 | not started | | |
@@ -138,7 +152,7 @@ Re-run after audit (integration 89c8b926): all 16 URLs incl. declared-gap stub r
 
 | ID | Tier | Action → expected | M | State | Evidence | Blocker/approval |
 |---|---|---|---|---|---|---|
-| D3-01 | C | First measurement prompts track (Yes / No / Don't ask) | M2 | not started | | |
+| D3-01 | C | First measurement prompts track (Yes / No / Don't ask) | M2 | in progress | Drag a Length on `/niivue-viewer` (now longitudinal panels) → OHIF prompt "Track measurements for this series?" with No / No, do not ask again / Yes (`nv-track-drag.png`; buttons carry OHIF's data-cy). OHIF specs still click-click (cornerstone gesture), which NiiVue line tools do not accept yet | nv-ohif `ohif/tracking-bridge` (R5); rig mode panels |
 | D3-02 | C | Tracked series list marks tracked series | M2 | not started | | |
 | D3-03 | C | Track new series / new study prompts | M2 | not started | | |
 | D3-04 | C | Measurement label prompt and edit label | M2 | not started | | |
@@ -171,7 +185,7 @@ Re-run after audit (integration 89c8b926): all 16 URLs incl. declared-gap stub r
 | D5-06 | L | Rendering quality, VolumeShift, VolumeLighting, VolumeShade | M1 | not started | | |
 | D5-07 | C | 3D TrackballRotate / Zoom / Pan | M1 | not started | | |
 | D5-08 | C | Unmount/remount and layout change leak no contexts | M1 | not started | | |
-| D5-09 | C | Sheared CT fixture (Philips S21570/S21610) geometry matches DICOM | M1 | not started | | |
+| D5-09 | C | Sheared CT fixture (Philips S21570/S21610) geometry matches DICOM | M1 | in progress | S21610 imported (`scripts/import.mjs`, study `1.3.46.670589.33.1.15053592413351079234.27718218421047494460`); series 301 (tilt 16.5°) and 201 (-18.5°) open clean in both viewers; NiiVue MPR shows dcm2niix's tilt-corrected volume. Geometry check vs DICOM IPP not yet done. | e2e/out/cs-P301.png, nv-P301.png |
 
 ## D6 TMTV
 
@@ -195,8 +209,9 @@ Re-run after audit (integration 89c8b926): all 16 URLs incl. declared-gap stub r
 | ID | Tier | Action → expected | M | State | Evidence | Blocker/approval |
 |---|---|---|---|---|---|---|
 | D7-01 | C | All 3 SM series load (JPEG baseline), pan/zoom | M3 | not started | | |
-| D7-02 | C | Overview map | M3 | not started | | |
+| D7-02 | C | Overview map | M3 | pass | `nv-D7.png`: uikit minimap (visible region boxed, pressing pans) bottom-right; cornerstone basic `/viewer` (`cs-D7-basic.png`) puts its larger overview bottom-left (layout difference, not a gap). Chris request 2026-11-15 | nv-ohif `ohif/wsi-hud` |
 | D7-03 | C | Tools: line, point, polygon, circle, box, freehand polygon, freehand line | M3 | not started | | |
 | D7-04 | C | Panel: area/length in µm, select focuses ROI, edit label, delete | M3 | not started | | |
 | D7-05 | C | Interaction: draw left, pan middle, zoom right | M3 | not started | | |
-| D7-06 | C | `/viewer` (basic) WSI viewport: WindowLevel left-drag adjusts brightness/contrast on the **RGB** slide, fluently (cornerstone: CSS/SVG `feComponentTransfer` filter on the canvas, no tile re-render). NiiVue: NVSlide windows only monochrome channels today; add an RGB window as a tile-shader uniform (no re-decode) + map WindowLevel to slide left-drag in nv-ohif. Measure frame time while dragging vs cornerstone. | M3 | not started | | Chris request 2026-11-15 |
+| D7-06 | C | `/viewer` (basic) WSI viewport: WindowLevel left-drag adjusts brightness/contrast on the **RGB** slide, fluently (cornerstone: CSS/SVG `feComponentTransfer` filter on the canvas, no tile re-render). NiiVue: NVSlide windows only monochrome channels today; add an RGB window as a tile-shader uniform (no re-decode) + map WindowLevel to slide left-drag in nv-ohif. Measure frame time while dragging vs cornerstone. | M3 | pass | WindowLevel left-drag on the RGB slide changes brightness/contrast at cornerstone gain (all three channels); middle pans, right zooms; minimap follows. Core windows bitmap tiles in the shader (X12a, R8). | e2e/out/nv-D7-before-wl.png, nv-D7-after-wl.png |
+| D7-07 | C | Scale bar on the slide (cs basic: bottom-right "1000 µm") | M3 | pass | `nv-D7.png`: core slide scale bar bottom-left "2 mm" (core fixes it bottom-left; a position option would let it mirror cs) | nv-ohif `ohif/wsi-hud`; Chris request 2026-11-15 |
