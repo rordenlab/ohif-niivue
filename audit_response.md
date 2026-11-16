@@ -246,3 +246,11 @@ Prune now removes 19 tests (one restored). niivue 2897 pass; nv-ohif 360 pass; t
 | — | Auto short axis is a construction default | **Agreed, documented** | The 2/3 short axis is cornerstone's placement default, not a measured diameter; it is fixed until handle editing lands. Scorecard C24 notes this. |
 
 Tests: niivue 2901 pass; nv-ohif 365 pass (two focused tests: export layout; angle import + rotated decline). Note: the carried SR findings had not reached this repo before; addressed now.
+
+# Round 14 — R13 re-review (2026-11-16)
+
+| # | Finding | Decision | Resolution |
+|---|---|---|---|
+| 1 | P2 SR ROI intensity unit lost (30 HU → 30 "px") | **Fixed** (nv-ohif `ohif/sr-fixes`, integration 3922ba76) | The bridge maps an ROI row's `unit` to the adapters' `modalityUnit` (rows with `areaUnit`). The bridge regression now carries an HU ROI; your CircleROI/dcmjs repro gives Mean in UCUM `[hnsf'U]` (Hounsfield unit). |
+
+All other R13 corrections verified by the reviewer. Accepted limits unchanged: angle handle editing, fixed Bidirectional short axis, cornerstone edits not synced back to NiiVue.
