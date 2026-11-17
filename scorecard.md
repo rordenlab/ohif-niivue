@@ -85,7 +85,7 @@ Triage 2026-11-17 (code reading, last full run): DicomTagBrowser 3: studies ...0
 | C37 | L | WindowLevelRegion | M1 | not started | | |
 | C38 | L | ImageOverlayViewer (DICOM overlay planes) | M1 | not started | | |
 | C39 | L | SegmentLabelTool (hover shows segment label) | M8 | not started | | |
-| C40 | C | Brush hotkeys `[` `]` size, e/b tool, a add segment | M8 | not started | | |
+| C40 | C | Brush hotkeys `[` `]` size, e/b tool, a add segment | M8 | in progress | implemented, gate pending: `[`/`]` (increase/decreaseBrushSize) re-apply the NiiVue pen size; e/b (setToolActive) target the NiiVue pane's tool group; a (addNewSegment) uses OHIF's segmentation state. | mono-ohif `ohif/m8` 5c516c95, 785d1414 |
 | C41 | C | 2D orientation convention matches OHIF (radiological: patient right on screen left; NiiVue draws neurological, "L" on left in `nv-D5.png`) | M1 | pass | `nv-D5.png` vs `cs-D5.png`: axial/coronal R on screen left, sagittal A on left | mono `ohif/display-defaults` ba7eb7c3 (R2) |
 
 ## Route smoke checks (toolbar loads, W/L, scroll, zoom, zero console errors)
@@ -93,7 +93,7 @@ Triage 2026-11-17 (code reading, last full run): DicomTagBrowser 3: studies ...0
 | ID | Tier | Route | M | State | Evidence | Blocker/approval |
 |---|---|---|---|---|---|---|
 | S1 | C | `/niivue-viewer` D1 | M4 | in progress | D1 MR + SEG drawing load in /niivue-viewer; panel actions pending (M4). | e2e/out/nv-D1-seg-verify.png |
-| S2 | C | `/niivue-segmentation` D1 | M8 | not started | | |
+| S2 | C | `/niivue-segmentation` D1 | M8 | in progress | implemented, gate pending: rig mode now OHIF's segmentation mode on NiiVue panes (labelmap toolbox + panel, segmentation tool groups, mnGrid HP; contour panel omitted). Needs setup (new dep @ohif/mode-segmentation). | modes/niivue-segmentation |
 | S3 | C | `/niivue-dynamic` D2 | M7 | not started | | |
 | S4 | C | `/niivue-viewer` D4 | M5 | not started | | |
 | S5 | C | `/niivue-viewer?hangingprotocolId=niivueMprAnd3D` D5 | M1 | not started | | |
@@ -108,30 +108,30 @@ Triage 2026-11-17 (code reading, last full run): DicomTagBrowser 3: studies ...0
 | D1-02 | C | Geometry: label voxels align to referenced MR SOP instances (numeric check) | M4 | pass | Lossless placement within 5.6e-4 of 1e-3 voxel tolerance; all 17 L/R pairs on the correct side; per-label voxel counts match seg.nii (905,976). | audit_response.md round 9 |
 | D1-03 | C | Overlapping segments preserved (no silent exclusive merge) | M4 | pass | No silent merge: dcm2niix refuses an overlapping BINARY SEG with a message (D1 has 0 overlaps). Showing overlaps is not supported (label volume). | dcm2niix tools/test_seg.py |
 | D1-04 | C | Panel: segment visibility toggle; segmentation visibility toggle | M4 | pass | OHIF's segmentation panel lists the 43 segments for the NiiVue pane; segment and segmentation visibility reach the drawing. | e2e/out/nv-D1-segpanel-*.png |
-| D1-05 | C | Panel: lock segment | M4 | not started | | |
+| D1-05 | C | Panel: lock segment | M4 | in progress | unit-tested, gate pending: a locked segment's voxels are restored after any stroke (segEdit constrainEdit; segEdit.test). | mono-ohif `ohif/m8` 5c516c95, 785d1414 |
 | D1-06 | C | Panel: click segment jumps to it | M4 | in progress | Click segment centres NiiVue's crosshair on its centre of mass (implemented; browser click check pending). |  |
 | D1-07 | C | Panel: Fill / Outline / Fill & Outline, fill alpha active/inactive, outline width | M4 | in progress | Fill / Outline / Fill & Outline and their opacities reach the drawing; outline width and inactive styling have no NiiVue equivalent yet. |  |
-| D1-08 | C | Panel: segment colour shown and editable; rename; delete; collapsed/expanded table | M4 | in progress | Colour shown and editable (segment 2 recoloured in all planes), rename updates labels; delete segment/segmentation not yet. | e2e/out/nv-D1-segpanel-after.png |
-| D1-09 | C | Segment statistics shown | M4 | in progress | Voxel count and volume (mm³, panel shows no unit). |  |
-| D1-10 | C | Save → CSV report (values match panel) | M8 | not started | | |
-| D1-11 | C | Save → DICOM SEG round-trip (exact NiiVue→NiiVue; Dice ≥ 0.99 in cornerstone) | M8 | not started | | |
-| D1-12 | C | Save → DICOM RTSS round-trip | M8 | not started | | |
-| D1-13 | C | `/segmentation`: 2x2 mnGrid HP | M8 | not started | | |
-| D1-14 | C | Create new segmentation; add segment | M8 | not started | | |
-| D1-15 | C | Brush (circle/sphere), Eraser | M8 | not started | | |
-| D1-16 | C | Threshold brush (circle/sphere, dynamic/range) | M8 | not started | | |
-| D1-17 | C | Scissors: circle, sphere, rectangle | M8 | not started | | |
-| D1-18 | C | InterpolateLabelmap | M8 | not started | | |
-| D1-19 | C | SegmentBidirectional | M8 | not started | | |
-| D1-20 | C | LabelMapEditWithContour | M8 | not started | | |
-| D1-21 | C | Contour tools: freehand, spline, livewire (+ interpolate option) | M8 | not started | | |
+| D1-08 | C | Panel: segment colour shown and editable; rename; delete; collapsed/expanded table | M4 | in progress | Colour shown and editable (segment 2 recoloured in all planes), rename updates labels; delete segment clears its voxels and deleting the segmentation hides the drawing (implemented, gate pending, ohif/m8 5c516c95). | e2e/out/nv-D1-segpanel-after.png |
+| D1-09 | C | Segment statistics shown | M4 | in progress | Voxel count and volume (mm³, panel shows no unit), refreshed after each edit (gate pending). |  |
+| D1-10 | C | Save → CSV report (values match panel) | M8 | in progress | implemented, gate pending: NIIVUE shadow of downloadCSVSegmentationReport writes OHIF's CSV layout with the panel's own voxel count/volume (refreshed after each edit). | mono-ohif `ohif/m8` 5c516c95, 785d1414 |
+| D1-11 | C | Save → DICOM SEG round-trip (exact NiiVue→NiiVue; Dice ≥ 0.99 in cornerstone) | M8 | in progress | unit-tested, gate pending: BINARY SEG on the source instances' grids (segExport.test: dcmjs read-back placed by its own IPP equals the drawing, flipped axes, gapped label values). Manual: exported SEG through dcm2niix-ohif → identical voxels and labels (5x3x2 fixture). Save stores to the active data source (STOW, D1-28) or downloads; no OHIF save dialog (series = segmentation label, number 3000). Cornerstone Dice pending gate. | mono-ohif `ohif/m8` 5c516c95, 785d1414 |
+| D1-12 | C | Save → DICOM RTSS round-trip | M8 | in progress | unit-tested, gate pending: pixel-edge contours (holes as own loops) re-rasterize exactly with rtDrawing (segExport.test incl. hole, lone voxel, diagonal touch). cornerstone fills holes per contour: cross-viewer Dice may drop for holed ROIs. | mono-ohif `ohif/m8` 5c516c95, 785d1414 |
+| D1-13 | C | `/segmentation`: 2x2 mnGrid HP | M8 | in progress | implemented, gate pending: `/niivue-segmentation` uses the segmentation mode's hangingProtocol (`@ohif/mnGrid`). | modes/niivue-segmentation |
+| D1-14 | C | Create new segmentation; add segment | M8 | in progress | implemented, gate pending: createLabelmapForViewport (NIIVUE shadow) opens an empty drawing listed with Segment 1; added segments get palette colours (LUT padded to 255). | mono-ohif `ohif/m8` 5c516c95, 785d1414 |
+| D1-15 | C | Brush (circle/sphere), Eraser | M8 | in progress | implemented, gate pending: CircularBrush/Eraser = NiiVue round pen, size from OHIF's radius (mm → voxels, smallest spacing). Gap: Sphere variants paint the current slice only (core 2D pen). | mono-ohif `ohif/m8` 5c516c95, 785d1414 |
+| D1-16 | C | Threshold brush (circle/sphere, dynamic/range) | M8 | in progress | unit-tested, gate pending: range from the tool group's threshold config (default [50,600]) enforced on each stroke's voxels (segEdit.test). Gaps: dynamic mode uses the range (no click sampling); sphere = slice. | mono-ohif `ohif/m8` 5c516c95, 785d1414 |
+| D1-17 | C | Scissors: circle, sphere, rectangle | M8 | in progress | implemented, gate pending: all three map to NiiVue's closed freehand fill (lasso), not shape drags. Gap: circle/rectangle/sphere geometry. | mono-ohif `ohif/m8` 5c516c95, 785d1414 |
+| D1-18 | C | InterpolateLabelmap | M8 | in progress | implemented, gate pending: nv-ext-drawing interpolateMaskSlices (bundled into nv-ohif) along the pane's 2D plane, one undo step. Gap: interpolates every segment, OHIF only the active. | mono-ohif `ohif/m8` 5c516c95, 785d1414 |
+| D1-19 | C | SegmentBidirectional | M8 | not started | Gap: needs a largest-bidirectional search on the drawing + annotation; not attempted in this bundle. | |
+| D1-20 | C | LabelMapEditWithContour | M8 | in progress | implemented, gate pending: closed freehand contour filled into the active segment. | mono-ohif `ohif/m8` 5c516c95, 785d1414 |
+| D1-21 | C | Contour tools: freehand, spline, livewire (+ interpolate option) | M8 | not started | Gap: contour segmentations need a contour representation in NiiVue panes (contour panel omitted from /niivue-segmentation). | |
 | D1-22 | L | SculptorTool | M8 | not started | | |
 | D1-23 | L | LogicalContourOperations, SmoothContours, SimplifyContours | M8 | not started | | |
-| D1-24 | C | Undo/redo of edits | M8 | not started | | |
+| D1-24 | C | Undo/redo of edits | M8 | in progress | implemented, gate pending: each finished stroke/extension edit is diffed and pushed to OHIF's DefaultHistoryMemo (undo and redo via OHIF's buttons/hotkeys, ordered with annotation steps). | mono-ohif `ohif/m8` 5c516c95, 785d1414 |
 | D1-25 | L | ClickSegment | M8 | approved exception | | Pre-approved 2026-11-15 (AI-assisted) |
 | D1-26 | L | MarkerLabelmap | M8 | approved exception | | Pre-approved 2026-11-15 (AI-assisted) |
 | D1-27 | L | LabelmapSlicePropagation | M8 | approved exception | | Pre-approved 2026-11-15 (AI-assisted) |
-| D1-28 | C | STOW: saved SEG/RTSS/SR persist across server restart, listed via QIDO | M8 | not started | | |
+| D1-28 | C | STOW: saved SEG/RTSS/SR persist across server restart, listed via QIDO | M8 | in progress | Rig `scripts/stow.mjs` (uncommitted): POST /studies stored under data/stow (mirror manifest/www untouched); series list, metadata, instance, frames and bulk pixel data merged at serve time. Checked by curl on a temp store: STOW SEG → restart → QIDO lists it, Part 10 byte-identical, frames correct. SR/RTSS and browser save pending gate. | scripts/stow.mjs |
 
 ## D2 4D dynamic
 
@@ -144,10 +144,10 @@ Triage 2026-11-17 (code reading, last full run): DicomTagBrowser 3: studies ...0
 | D2-05 | C | PT MIP `2hot` opacity ramp; fusion CT+PT 0.8 | M7 | in progress | The protocol's PT 'MIP' has no slab, so cornerstone shows slices; NiiVue does too (isMip needs fullVolume). 2hot added in nv-ohif (vtk preset in RGB, black at 0); fusion PT 2hot at 0.8 over CT. Ramp approximated by a knee (core overlay LUT alpha, as D6-03). 2hot hue checked (2026-11-17): vtk's preset sampled with its Lab interpolation differs from nv-ohif's RGB table by <=6/255 (black at 0 deliberate), so the definition matches. The 'more orange' look is OHIF's Window Level panel colorbar (WindowLevelHistogram reads RGBPoints as 0..1, 2hot's are -1..1, so it draws only the upper, orange-white half); cornerstone's viewport rescales the full table. Gate: compare cs/nv panes at the same paused frame. | nv-D2-step1.png, nv-D2-step2.png |
 | D2-06 | C | Sync: camera per orientation; VOI groups ct/pt/fusion | M7 | in progress | VOI per the HP: ctWLSync (ct panes source+target, fusion target), ptWLSync (pt panes), fusionWLSync (fusion panes); ptFusionWLSync has no source in preclinical-4d, so a PT drag reaches the PT panes but not fusion's PT overlay (as cornerstone; TMTV differs). Camera: cameraPosition groups (axialSync/sagittalSync/coronalSync) now share 2D pan/zoom (pan2Dxyzmm) per orientation; slice via the shared crosshair (nv-ohif bf56a4cc). Unit-tested with the HP's literal groups, gate pending. Earlier browser run: ctAxial drag reached fusionAxial, ptAxial stayed 5/3; cs's headless drag left ctAxial unchanged. | out/dynamic.json |
 | D2-07 | C | Primary toolbar (Length, Bidirectional, Arrow, Ellipse, Zoom, W/L, Crosshairs, Pan) | M7 | pass | preclinical-4d's buttons (they target the dynamic4D-* groups; cornerstone's defaults do not) per step; Length drawn in ptAxial (measurement span asserted). NiivueCrosshair stands in for Crosshairs (as /niivue-viewer). | out/dynamic.json |
-| D2-08 | C | Step roiQuantification: 1x3 fusion + Brush/Eraser/Threshold + RectangleROIStartEndThreshold | M10 | not started | | |
-| D2-09 | C | Step kineticAnalysis: 3 fusion + chart; TAC per segment within 1% of OHIF | M10 | not started | | |
-| D2-10 | C | Computed SUM/AVERAGE/SUBTRACT over frame range; voxel error < 1e-3 rel; 4D/Computed toggle | M10 | not started | | |
-| D2-11 | C | CSV export: Time Data, ROIStats | M10 | not started | | |
+| D2-08 | C | Step roiQuantification: 1x3 fusion + Brush/Eraser/Threshold + RectangleROIStartEndThreshold | M10 | in progress | unit-tested, gate pending. modes/niivue-dynamic step 3 (stage roiQuantification, nv-ohif ROI panel right, NvSegmentationTools: RectangleROIStartEndThreshold -> NiiVue rectangle, Circular/Sphere Brush/Eraser/Threshold -> NiiVue pen on the PT-grid label; sphere paints per slice; threshold brush keeps new voxels in the panel range, default 2.5-50). nv-ohif fcd16a59 (ohif/m9m10). Gate: tool buttons enabled on NiiVue panes; label drawn on all 3 fusion panes. | |
+| D2-09 | C | Step kineticAnalysis: 3 fusion + chart; TAC per segment within 1% of OHIF | M10 | in progress | unit-tested, gate pending. Step 4 onEnter `niivueUpdateChartDisplaySet` builds OHIF's CHT display set from `niivueTimeActivity` (mean per segment = OHIF per segmentation, OHIF time axis) and re-applies the stage; nv TAC panel right (data-tac/data-mean). Gate: same ROI+threshold both routes; per-frame mean vs OHIF ROIStats Mean row <= 1%. | |
+| D2-10 | C | Computed SUM/AVERAGE/SUBTRACT over frame range; voxel error < 1e-3 rel; 4D/Computed toggle | M10 | in progress | unit-tested, gate pending. 4D panel From/To + SUM/AVERAGE/SUBTRACT (cornerstone semantics: 1-based, SUBTRACT = start - end) and a 4D button; `niivueComputeVolume` returns the Float32 result (RAS order + RAS->mm affine). Display requantizes into the frame buffer with its own scl_slope (exact values only via the command). Zero rule: abs tolerance 1e-3 x max abs reference where the reference is below that. Gate: voxelwise vs cornerstone computed volume, matched by world position. Gap: window not re-fitted for SUM. | |
+| D2-11 | C | CSV export: Time Data, ROIStats | M10 | in progress | unit-tested, gate pending. ROI panel Time Data / ROI Stats -> `niivueExportTimeReportCSV` in OHIF's layout. Pixel IJK are NiiVue RAS voxels (differ from cornerstone's DICOM IJK): compare Mean rows, not pixel rows. | |
 | D2-12 | C | Peak memory + timings recorded for 9400-instance PT | M7 | pass | Load (cs: all PT frames fetched; nv: fetch + dcm2niix + 3 panes shown): cs 7.3 s, nv 15.7 s. Peak browser RSS (all Chromium processes, through step 2): cs 6524 MB, nv 6165 MB. Peak JS heap (excludes ArrayBuffers): cs 303 MB, nv 454 MB. Hardware GL. | out/dynamic.json |
 
 ## D3 Measurement tracking
@@ -173,7 +173,7 @@ Triage 2026-11-17 (code reading, last full run): DicomTagBrowser 3: studies ...0
 | D4-02 | C | Rasterization: contour alignment, holes, slice placement numerically verified; loss recorded | M5 | pass | Rasterized even-odd on the CT grid: contours on CT slices (residual 0 voxels); area error vs hole-aware polygon area <=1.37% (lenses, chiasm), <0.4% elsewhere; L/R correct. Loss recorded: one label per voxel, so covered ROIs (Brain under optBRAIN, GTV/PTV totals) show when the covering ROI is hidden. Fill 34 ms, refill 4 ms. | e2e/out/nv-D4-rt-raster-check.txt |
 | D4-03 | C | ROI list with colours; visibility; jump | M5 | pass | OHIF's segmentation panel lists the ROIs with colours; visibility and jump (Lens - Lt) reach the drawing. | e2e/out/nv-D4-rt*.png |
 | D4-04 | C | Fill / outline display (outline ≈ contour look) | M5 | pass | Fill / Outline display via the panel (outline width not mapped). | e2e/out/nv-D4-rt*.png |
-| D4-05 | C | Save → RTSS round-trip in both viewers | M5 | not started | | |
+| D4-05 | C | Save → RTSS round-trip in both viewers | M5 | in progress | unit-tested, gate pending: a hydrated RTSTRUCT exports each ROI filled alone (overlaps kept), pixel-edge contours (D1-12). RT drawings stay read-only. | mono-ohif `ohif/m8` 5c516c95, 785d1414 |
 
 ## D5 MPR + 3D
 
@@ -199,11 +199,11 @@ Triage 2026-11-17 (code reading, last full run): DicomTagBrowser 3: studies ...0
 | D6-04 | C | MIP: wheel rotates 5°, click jumps PT viewports | M6 | pass | Wheel rotates the MIP 5° per step; click jumps every pane to the brightest voxel on the clicked ray. | e2e/out/nv-D6-mipwheel.png, nv-D6-mipclick.png |
 | D6-05 | C | SUV scaling; petSUV panel fields + Reload Data | M6 | pass | NiiVue PT SUVbw (D6 probe 1.3464 = hand calc). OHIF's petSUV panel on /niivue-tmtv: Reload Data re-scales PT in every pane (PT, fusion overlay, MIP); weight x2 -> SUV x1.995 (3-decimal readout) vs cornerstone x2.000. Gap: a reload clears the pane's NiiVue annotations. | `node e2e/petsuv.mjs` exit 0; e2e/out/{cs,nv}-D6-petsuv-{before,after}.png |
 | D6-06 | C | Crosshairs + sync across 10 viewports, no context loss | M6 | in progress | Crosshairs link all 10 panes; 14 WebGL contexts, 0 lost (cornerstone's pool capped to 1 on NiiVue routes). VOI sync source->target on the matching volume. SUV window floored at 0 as cornerstone (fusion background stays clear). Gap: NiiVue drag changes width/level; cornerstone's PT drag moves only the upper bound (core windowing mode). | e2e/out/nv-D6-ptwl-wlup.png vs cs-D6-wl-cs-D6-wldown.png |
-| D6-07 | C | RectangleROIStartEndThreshold start/end slice | M9 | not started | | |
-| D6-08 | C | Threshold Max% and Range strategies → labelmap Dice ≥ 0.98 | M9 | not started | | |
-| D6-09 | C | TMTV, lesion glycolysis, peak within 2% | M9 | not started | | |
-| D6-10 | C | TMTV CSV export | M9 | not started | | |
-| D6-11 | C | Brush/Eraser/Threshold (2.5–50) on PT | M9 | not started | | |
+| D6-07 | C | RectangleROIStartEndThreshold start/end slice | M9 | in progress | unit-tested, gate pending. Tool maps to a NiiVue rectangle; TMTV panel Start/End slice take the active pane's crosshair; default slab 10 slices toward -RAS as cornerstone's numSlicesToPropagate; slab = slices from start while short of end (cornerstone projection points). Gate: script the ROI as LPS corners + start/end coordinates via `niivueROIThreshold({roi})` and the same annotation on /tmtv. | |
+| D6-08 | C | Threshold Max% and Range strategies → labelmap Dice ≥ 0.98 | M9 | in progress | unit-tested, gate pending. Max: weight x box max; Range: strict PT bounds + CT overlap test (overlapType 0); label on the PT grid. `niivueGetLabelmap` returns label + RAS->mm affine for world-matched Dice vs cornerstone's labelmap. | |
+| D6-09 | C | TMTV, lesion glycolysis, peak within 2% | M9 | in progress | unit-tested, gate pending. `niivueTMTVStats`: tmtv (mL) and tlg (mL x mean) as computeMetabolicStats (segment 1); per segment volume, mean, max, SUVpeak (1 mL ellipsoid around the 10 hottest), lesionGlycolysis (mm³ x mean, the CSV's unit). TMTV panel data-tmtv/data-tlg. Gate compares tmtv and tlg against calculateTMTV. | |
+| D6-10 | C | TMTV CSV export | M9 | in progress | unit-tested, gate pending. TMTV panel CSV -> `niivueExportTMTVCSV`, OHIF's createAndDownloadTMTVReport layout (Total Lesion Glycolysis sums per-segment mm³ x SUV as OHIF). | |
+| D6-11 | C | Brush/Eraser/Threshold (2.5–50) on PT | M9 | in progress | unit-tested, gate pending. As D2-08 on /niivue-tmtv (NvSegmentationTools in primary). Gaps: OHIF's brush radius (setBrushSize) not bridged (fixed 5-voxel pen); sphere brushes paint one slice; dynamic threshold mode not ported. | |
 | D6-12 | C | SEG/RTSS save from panel | M9 | not started | | |
 
 ## D7 Microscopy

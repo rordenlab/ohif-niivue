@@ -7,11 +7,13 @@ import { createServer } from 'node:http'
 import { appendFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DATA, fetchStore, loadManifest, read } from './store.mjs'
+import { handleStow, loadStow } from './stow.mjs'
 
 const args = process.argv.slice(2)
 const port = Number(args[args.indexOf('--port') + 1]) || 5050
 const record = args.includes('--record')
 const manifest = loadManifest()
+const stow = loadStow() // STOW-RS instances (stow.mjs), kept apart from the mirror
 const PREFIX = '/dicomweb'
 
 const cors = {
@@ -35,6 +37,8 @@ createServer(async (req, res) => {
   // resources (includefield etc.); an exact path+query entry wins if recorded.
   let e = manifest.get(path + url.search) ?? manifest.get(path)
   try {
+    const mirrored = () => (e && e.status === 200 ? JSON.parse(read(e.key)) : undefined)
+    if (await handleStow(req, res, path, stow, mirrored, cors)) return
     if (!e && record) e = await fetchStore(manifest, path + url.search, req.headers.accept)
     if (!e) return miss(res, `MISS ${req.method} ${path}${url.search}`)
     const body = read(e.key)
@@ -43,4 +47,4 @@ createServer(async (req, res) => {
   } catch (err) {
     miss(res, `ERROR ${path}${url.search}: ${err.message}`)
   }
-}).listen(port, '127.0.0.1', () => console.log(`DICOMweb ${record ? 'record' : 'offline'} http://localhost:${port}${PREFIX} (${manifest.size} entries)`))
+}).listen(port, '127.0.0.1', () => console.log(`DICOMweb ${record ? 'record' : 'offline'} http://localhost:${port}${PREFIX} (${manifest.size} entries, ${stow.size} stored)`))

@@ -26,6 +26,7 @@ export const niivue = {
   // whose commands or tools NiiVue does not answer; elsewhere it defers to the
   // button's own evaluators.
   unsupportedEvaluator: 'evaluate.niivue.unsupported',
+  segmentationEvaluator: 'evaluate.niivue.segmentation',
 };
 
 // Mirrors OHIF's longitudinal mode (route /viewer): measurement tracking, with
@@ -86,6 +87,16 @@ export const niivueRoute = {
   layoutInstance: niivueLayout,
 };
 
+// Cornerstone's segmentation evaluator wants a cornerstone tool group per pane;
+// nv-ohif's answers it for NiiVue panes and defers to cornerstone's elsewhere.
+function niivueSegmentationEvaluator(evaluator) {
+  const name = typeof evaluator === 'string' ? evaluator : evaluator?.name;
+  if (name !== 'evaluate.cornerstone.segmentation') return evaluator;
+  return typeof evaluator === 'string'
+    ? niivue.segmentationEvaluator
+    : { ...evaluator, name: niivue.segmentationEvaluator };
+}
+
 /**
  * Adds the NiiVue evaluator in front of a button's own evaluators. Done here,
  * not by importing @niivue/nv-ohif's withNiivueSupport, so loading this mode at
@@ -109,7 +120,7 @@ function withNiivueSupport(button) {
     props: {
       ...button.props,
       ...hideWhenDisabled,
-      evaluate: [niivue.unsupportedEvaluator, ...evaluators],
+      evaluate: [niivue.unsupportedEvaluator, ...evaluators.map(niivueSegmentationEvaluator)],
     },
   };
 }

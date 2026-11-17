@@ -1,7 +1,7 @@
 {
   "name": "@ohif/mode-niivue-segmentation",
   "version": "3.14.0-beta.70",
-  "description": "NiiVue stub route for the OHIF D1 segmentation (M8) demo (declared gap until its milestone)",
+  "description": "OHIF segmentation mode (D1, M8) on NiiVue panes",
   "author": "OHIF",
   "license": "MIT",
   "repository": "OHIF/Viewers",
@@ -29,7 +29,8 @@
     "@ohif/mode-basic": "workspace:*"
   },
   "dependencies": {
-    "@ohif/mode-niivue-viewer": "workspace:*"
+    "@ohif/mode-niivue-viewer": "workspace:*",
+    "@ohif/mode-segmentation": "workspace:*"
   },
   "keywords": [
     "ohif-mode"

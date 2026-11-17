@@ -2,14 +2,40 @@
 // fusion, inverted PT, MIP) and tool groups, over the NiiVue viewer's layout.
 import { classes } from '@ohif/core'
 import { initToolGroups as tmtvToolGroups } from '@ohif/mode-tmtv'
-import viewer, { modeInstance } from '@ohif/mode-niivue-viewer'
+import viewer, { modeInstance, niivue } from '@ohif/mode-niivue-viewer'
 
 const id = '@ohif/mode-niivue-tmtv'
 const routeName = 'niivue-tmtv'
 
+// OHIF's ROI threshold and brush tools as plain tool buttons: tmtv's own sit in
+// a segmentation toolbox gated on a cornerstone segmentation, which NiiVue panes
+// lack (nv-ohif keeps the PT label). Its TMTV panel runs the threshold.
+const tool = (id, label, icon, toolName) => ({
+  id,
+  uiType: 'ohif.toolButton',
+  props: {
+    icon,
+    label,
+    commands: { commandName: 'setToolActiveToolbar', commandOptions: { toolName, toolGroupIds: ['ctToolGroup', 'ptToolGroup', 'fusionToolGroup'] } },
+    evaluate: [niivue.unsupportedEvaluator, 'evaluate.cornerstoneTool'],
+  },
+})
+export const roiButtons = [
+  { id: 'NvSegmentationTools', uiType: 'ohif.toolButtonList', props: { buttonSection: true } },
+  tool('NvRectangleROIStartEndThreshold', 'Rectangle ROI Threshold', 'tool-create-threshold', 'RectangleROIStartEndThreshold'),
+  tool('NvBrush', 'Brush', 'icon-tool-brush', 'CircularBrush'),
+  tool('NvEraser', 'Eraser', 'icon-tool-eraser', 'CircularEraser'),
+  tool('NvThreshold', 'Threshold', 'icon-tool-threshold', 'ThresholdCircularBrush'),
+]
+export const roiSection = ['NvRectangleROIStartEndThreshold', 'NvBrush', 'NvEraser', 'NvThreshold']
+
 // As OHIF's TMTV mode: the PT window is WW 5 / WC 2.5 only when SUV scaling exists.
 function onModeEnter(ctx) {
   modeInstance.onModeEnter.call(this, ctx)
+  const { toolbarService } = ctx.servicesManager.services
+  toolbarService.register(roiButtons, true)
+  toolbarService.updateSection('NvSegmentationTools', roiSection)
+  toolbarService.updateSection(toolbarService.sections.primary, ['NvSegmentationTools'])
   ctx.servicesManager.services.hangingProtocolService.addCustomAttribute(
     'getPTVOIRange',
     'get PT VOI based on corrected or not',
@@ -40,10 +66,8 @@ export default {
           ...route.layoutInstance.props,
           leftPanelClosed: true,
           // OHIF's patient/dose editor; nv-ohif reloads PT panes on its invalidation.
-          rightPanels: [
-            ...route.layoutInstance.props.rightPanels,
-            '@ohif/extension-tmtv.panelModule.petSUV',
-          ],
+          // As OHIF's TMTV: ROI threshold/TMTV, then the patient/dose editor.
+          rightPanels: ['@niivue/nv-ohif.panelModule.tmtv', '@ohif/extension-tmtv.panelModule.petSUV'],
         },
       },
     })),

@@ -1,8 +1,10 @@
 // OHIF's 4D display (preclinical-4d) on NiiVue panes: its hanging protocol
 // (default4D: PT 2hot slices, CT, fusion; camera/VOI sync groups), its tool
-// groups and workflow steps 1-2, cine auto-play at 24 fps, and nv-ohif's 4D
-// panel in place of the cornerstone-cache one. Steps 3-4 (ROI, kinetics) are M10.
+// groups and all four workflow steps, cine auto-play at 24 fps, and nv-ohif's
+// 4D, ROI and time-activity panels in place of the cornerstone-cache ones.
+import { DicomMetadataStore, utils } from '@ohif/core'
 import viewer, { modeInstance } from '@ohif/mode-niivue-viewer'
+import { roiButtons, roiSection } from '../../niivue-tmtv/src/index'
 // Relative: the rig copies this mode next to OHIF's in viewers/modes.
 import initPreclinicalToolGroups from '../../preclinical-4d/src/initToolGroups'
 import preclinicalButtons from '../../preclinical-4d/src/toolbarButtons'
@@ -10,20 +12,84 @@ import preclinicalButtons from '../../preclinical-4d/src/toolbarButtons'
 const id = '@ohif/mode-niivue-dynamic'
 const routeName = 'niivue-dynamic'
 const nvPanel = '@niivue/nv-ohif.panelModule.dynamic-volume'
+const nvRoiPanel = '@niivue/nv-ohif.panelModule.roi-quantification'
+const nvTacPanel = '@niivue/nv-ohif.panelModule.time-activity'
+const chart = {
+  sopClassHandler: '@ohif/extension-default.sopClassHandlerModule.chart',
+  viewport: '@ohif/extension-default.viewportModule.chartViewport',
+}
 
 // As preclinical-4d's getDefaultButtons; NiivueCrosshair stands in for Crosshairs.
 const toolbarButtons = [
   { buttonSection: 'primary', buttons: ['MeasurementTools', 'Zoom', 'WindowLevel', 'NiivueCrosshair', 'Pan'] },
   { buttonSection: 'MeasurementTools', buttons: ['Length', 'Bidirectional', 'ArrowAnnotate', 'EllipticalROI'] },
 ]
-const step = (id, name) => ({
+const step = (id, name, extra = {}) => ({
   id,
   name,
   layout: { panels: { left: [[nvPanel]], right: [] } },
   toolbarButtons,
   hangingProtocol: { protocolId: 'default4D', stageId: id },
+  ...extra,
 })
-const steps = [step('dataPreparation', 'Data Preparation'), step('registration', 'Registration')]
+const steps = [
+  step('dataPreparation', 'Data Preparation'),
+  step('registration', 'Registration'),
+  // 1x3 fusion with Brush/Eraser/Threshold and RectangleROIStartEndThreshold.
+  step('roiQuantification', 'ROI Quantification', {
+    layout: {
+      panels: { left: [[nvPanel]], right: [[nvRoiPanel]] },
+      options: { leftPanelClosed: false, rightPanelClosed: false },
+    },
+    toolbarButtons: [
+      ...toolbarButtons,
+      { buttonSection: 'primary', buttons: ['NvSegmentationTools'] },
+      { buttonSection: 'NvSegmentationTools', buttons: roiSection },
+    ],
+  }),
+  // 3 fusion + chart: the chart display set comes from nv-ohif's curves.
+  step('kineticAnalysis', 'Kinetic Analysis', {
+    layout: { panels: { left: [[nvPanel]], right: [[nvTacPanel]] } },
+    onEnter: [{ commandName: 'niivueUpdateChartDisplaySet' }],
+  }),
+]
+
+// OHIF's updateSegmentationsChartDisplaySet with nv-ohif's time-activity curves
+// (one series per segment, as OHIF's one per segmentation). Curves are async,
+// so the stage is re-applied once the chart display set exists.
+const chartSeriesUID = utils.guid()
+async function updateChartDisplaySet({ servicesManager, commandsManager }) {
+  const { displaySetService, hangingProtocolService } = servicesManager.services
+  const tac = await commandsManager.runCommand('niivueTimeActivity')
+  const study = displaySetService.getActiveDisplaySets().find(ds => ds.Modality === 'PT')
+  if (!tac?.curves.length || !study) return
+  const colors = ['#e6194b', '#3cb44b', '#ffe119', '#4363d8', '#f58231', '#911eb4']
+  const instance = {
+    SOPClassUID: '1.9.451.13215.7.3.2.7.6.1',
+    Modality: 'CHT',
+    SOPInstanceUID: utils.guid(),
+    SeriesInstanceUID: chartSeriesUID,
+    StudyInstanceUID: study.StudyInstanceUID,
+    StudyDescription: study.StudyDescription,
+    SeriesNumber: 100,
+    SeriesDescription: 'Segmentation chart series data',
+    chartData: {
+      series: tac.curves.map((c, k) => ({
+        label: c.label,
+        points: c.mean.map((v, i) => [tac.timePoints[i], v]),
+        color: colors[k % colors.length],
+      })),
+      axis: { x: { label: `Time (${tac.unit})` }, y: { label: 'Vl (Bq/ml)' } },
+    },
+  }
+  const { chartData, SOPInstanceUID, ...series } = instance
+  DicomMetadataStore.addSeriesMetadata([series], true)
+  DicomMetadataStore.addInstances([instance], true)
+  for (const ds of displaySetService.getActiveDisplaySets().filter(d => d.Modality === 'CHT'))
+    if (!hangingProtocolService.displaySets.some(k => k.displaySetInstanceUID === ds.displaySetInstanceUID))
+      hangingProtocolService.displaySets.push(ds)
+  commandsManager.runCommand('setHangingProtocol', { protocolId: 'default4D', stageId: 'kineticAnalysis' })
+}
 
 function onModeEnter(ctx) {
   modeInstance.onModeEnter.call(this, ctx)
@@ -31,6 +97,19 @@ function onModeEnter(ctx) {
   // preclinical-4d's buttons: cornerstone's target the basic tool groups, not dynamic4D-*.
   const ids = toolbarButtons.flatMap(b => b.buttons)
   toolbarService.register(preclinicalButtons.filter(b => ids.includes(b.id) || b.id === 'ProgressDropdown'), true)
+  // Step 3's ROI tools, on the dynamic4D tool groups.
+  const groups = ['dynamic4D-pt', 'dynamic4D-ct', 'dynamic4D-fusion']
+  toolbarService.register(
+    roiButtons.map(b =>
+      b.props.commands
+        ? { ...b, props: { ...b.props, commands: { ...b.props.commands, commandOptions: { ...b.props.commands.commandOptions, toolGroupIds: groups } } } }
+        : b
+    ),
+    true
+  )
+  ctx.commandsManager.registerCommand('DEFAULT', 'niivueUpdateChartDisplaySet', {
+    commandFn: () => updateChartDisplaySet(ctx),
+  })
   toolbarService.updateSection(toolbarService.sections.secondary, ['ProgressDropdown'])
 }
 
@@ -62,10 +141,21 @@ export default {
       path: routeName,
       layoutInstance: {
         ...route.layoutInstance,
-        props: { ...route.layoutInstance.props, leftPanels: [nvPanel], rightPanels: [], rightPanelClosed: true },
+        props: {
+          ...route.layoutInstance.props,
+          leftPanels: [nvPanel],
+          rightPanels: [],
+          rightPanelClosed: true,
+          // Step 4's chart pane.
+          viewports: [
+            ...route.layoutInstance.props.viewports,
+            { namespace: chart.viewport, displaySetsToDisplay: [chart.sopClassHandler] },
+          ],
+        },
       },
     })),
     extensions: { ...modeInstance.extensions, '@ohif/extension-cornerstone-dynamic-volume': '^3.0.0' },
+    sopClassHandlers: [...modeInstance.sopClassHandlers, chart.sopClassHandler],
     // Registered by cornerstone-dynamic-volume under its bare id, as preclinical-4d names it.
     hangingProtocol: 'default4D',
     // dynamic4D-pt, -ct, -fusion: the tool groups the protocol names.
