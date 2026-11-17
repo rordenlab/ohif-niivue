@@ -157,7 +157,9 @@ The full OHIF spec suite took 60+ min per run and was run several times a day; w
 
 Never sit idle on a long run: start it in the background and work on code, docs or the next slice meanwhile (not on repacks, which share `node_modules` with a running suite; `quick.sh` too). Keep audits narrow to the change.
 
-## Risks / open items
+## Risks
+
+- **PR-branch fixes must reach integration** (found 2026-11-17): 15 review fixes made on stacked PR branches were missing from `ohif/integration`, so the rig tested other code than the PRs (e.g. D6 PET stayed in Bq/ml on the PR stack only). Merged via `ohif/pr-sync`; after any fix on a PR branch, cherry-pick it to its topic and merge into integration. Check: `git cherry -v ohif/integration <pr-branch>` lists only squashed snapshots. / open items
 
 - bun's transpiler cache is keyed by file content: an identical checkout elsewhere (an auditor's /tmp worktree) can serve cached output with its absolute paths, failing tens of mono tests with 'Cannot find module /private/tmp/…'. Run with `BUN_RUNTIME_TRANSPILER_CACHE_PATH=0` when that appears.
 
@@ -195,7 +197,7 @@ Queue one request per coherent topic or milestone; combine their review when the
 | R16 | core + nv-ohif (M3) | D7-03/04/05 | Slide vector annotation tools with mm stats (core) and OHIF tool/panel mapping in µm (nv-ohif). Checked on D7. | stacked PR, review at end | **pushed** 2026-11-16: niivue/mono#836 (core, on #834), #837 (nv-ohif, on #835) |
 | R17 | nv-ohif (M4) | D1-04..09 | OHIF segmentation panel drives the NiiVue SEG drawing (visibility, colour, rename, fill/outline, jump, stats). Uses TS-private cornerstoneTools segmentation-state methods. | stacked PR, review at end | **pushed** 2026-11-16: niivue/mono#838 (on #837) |
 | R18 | nv-ohif (M5) | D4-01..04 | RTSTRUCT rasterized to a NiiVue drawing over the CT, driven by the segmentation panel; area loss <=1.37%. Batch check: repack 83c31825 + baseline exit 0. | stacked PR, review at end | **pushed** 2026-11-16: niivue/mono#839 (on #838) |
-| R19 | nv-ohif (M6) | D6-01..04, D6-06 | OHIF's TMTV protocol on NiiVue panes (4 stages), PT window rule, fusion, MIP rotate/jump, finished-conversion cache (last 4). Checks: nv-ohif 386 pass; e2e/tmtv.mjs exit 0 at integration d77228d5 (repacked). Baseline: cs-D2/cs-D5 timeouts, cs-D2 passes alone (load flake; NiiVue 8/8). | stacked PR, review at end | **pushed** 2026-11-17: niivue/mono#842 (on #839) |
+| R19 | nv-ohif (M6) | D6-01..04, D6-06 | OHIF's TMTV protocol on NiiVue panes (4 stages), PT window rule, fusion, MIP rotate/jump, finished-conversion cache (last 4). Checks: nv-ohif 386 pass; e2e/tmtv.mjs exit 0 at integration d77228d5 (repacked). Baseline: cs-D2/cs-D5 timeouts, cs-D2 passes alone (load flake; NiiVue 8/8). | stacked PR, review at end | **pushed** 2026-11-17: niivue/mono#842 (on #839); +SUV floor, +petSUV reload (D6-05), +CorrectedImage fix. Batch check at integration 76f8c2be (after pr-sync): baseline exit 0, tmtv.mjs 0, petsuv.mjs 0 |
 0 pending. #811 (core windowingStep) merged 2026-11-16. Open upstream PRs: #836/#837 (M3 slides), #834/#835 (R14+R15), #827 (R13 core), #828 (R13 nv-ohif), #824 (R12 core), #825 (R12 nv-ohif), #819 (R11 core loadDrawing placement, vs main), #820 (R11 nv-ohif SEG drawing, on #814), #812 (nv-ohif M1; base was #811's branch, retarget to main), #814 (R5 nv-ohif follow-ups, stacked on #812), #815 (R6 core annotationIsClickToPlace, on main), #816 (R8 RGB slide windowing, on main), #817 (R7 annotationIsDrawnFromCenter, stacked on #815), #818 (R9 ROI area/mask, stacked on #817). Address their review comments as they arrive.
 
 ## Status
@@ -207,7 +209,7 @@ Queue one request per coherent topic or milestone; combine their review when the
 | M2 | in progress | C23–C28, C24, C32, C34, C15 pass; undo/redo, SR export/import (R13); OHIF specs on NiiVue 69/98 (2026-11-16) |
 | M3 | in progress | D7-01/02/05/06/07 pass; slide tools + µm panel rows (D7-03/04, #836/#837); SR export for slide rows and edit handles pending |
 | M4 | in progress | D1-02/03/04 pass; panel colour/rename/fill-outline/jump/stats in (#838); delete, outline width, hydrate prompt pending |
-| M6 | in progress | D6-01/02/04 pass, D6-03/06 partial (#842); SUV window floored at 0 (e2fd3197); open: PT drag moves upper bound only (core), exact opacity ramp (core), petSUV panel (D6-05) |
+| M6 | in progress | D6-01/02/04 pass, D6-03/06 partial (#842); D6-05 pass (petSUV panel reload); SUV window floored at 0; open: PT drag moves upper bound only (core), exact opacity ramp (core), reload keeps annotations |
 | M5 | in progress | D4-02/03/04 pass (#839); hydrate prompt (D4-01) and RTSS export (D4-05) pending |
 | M7–M11 | not started | |
 
@@ -247,4 +249,4 @@ Inventory (measured counts; sizes = uncompressed upper bound unless noted):
 
 **Iter 23:** demo stub modes offered only where OHIF offers their counterpart (isValidMode: microscopy SM; TMTV PT+CT; 4D MRN M1; segmentation any image modality), renamed "NiiVue <demo> (preview)". '3D Cinematic' (core path tracer) in the pane orientation menu; corner text hidden on panes switched to 3D (nv-ohif d2c5df4d installed). #818 metal job had failed to get a runner; rerun green. M4 started: dcm2niix SEG → label NIfTI (X4) on `~/src/dcm2niix-ohif` branch `ohif/seg`, measuring D1 overlap first (Chris chose dcm2niix over a JS decoder).
 
-**Next action:** petSUV panel (D6-05), then the shared SEG/RT hydrate prompt (D1-01, D4-01) or M7 4D. Core sign-off candidates batched for M6: PT upper-only windowing mode, overlay LUT alpha (exact fusion ramp).
+**Next action:** shared SEG/RT hydrate prompt (D1-01, D4-01), then M7 4D. Core sign-off candidates batched for M6: PT upper-only windowing mode, overlay LUT alpha (exact fusion ramp).
