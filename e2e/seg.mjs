@@ -311,8 +311,10 @@ async function edit() {
     const csvDownload = page.waitForEvent('download', { timeout: 20000 })
     await moreMenu(page, 'Save', 'CSV Report')
     const csv = readFileSync(await (await csvDownload).path(), 'utf8')
-    result.csv = csv.split('\n').slice(0, 12)
-    for (const s of rows.segments) check(csv.includes(String(s.count)), `CSV: ${s.label} count ${s.count} missing`)
+    const csvRow = name => csv.split('\n').find(l => l.startsWith(`${name},`))?.split(',').slice(1)
+    result.csv = { labels: csvRow('Label'), voxels: csvRow('Voxels') }
+    check(same(result.csv.labels ?? [], rows.segments.map(s => s.label)), `CSV labels ${result.csv.labels}`)
+    check(same((result.csv.voxels ?? []).map(Number), rows.segments.map(s => s.count)), `CSV voxels ${result.csv.voxels} vs panel ${rows.segments.map(s => s.count)}`)
 
     // Save SEG and RTSS (STOW to the private server).
     const before = (await qidoSeries()).length
