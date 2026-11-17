@@ -335,3 +335,5 @@ Round-20 corrections verified by the reviewer (physical camera sync in all three
 Native-measurement loss on pane teardown stays deferred. Browser gate pending Chris's sign-off.
 
 Gate at c3ba84bf (Chris sign-off, 2026-11-17): repack 14 s; dev server 3 s (no cold compile); `e2e/batch.sh` 132 s ok (baseline 16/16, tmtv, petsuv); `e2e/dynamic.mjs` 73 s, all NiiVue checks pass (exit 1 from the two recorded cornerstone-side W/L issues); NiiVue OHIF specs 33/50 in 250 s with 2 workers (was 60+ min), the 17 failures being the triaged list (DicomTagBrowser, FreehandROI, JumpToMeasurementMPR, Livewire, MeasurementPanel undo-after-delete-all, Spline, ZoomIn).
+
+Round 21 re-audit (c3ba84bf): reviewer confirms the SEG rehydration fix (independent reproducer passes; 398 tests). No findings. Native-measurement loss on pane teardown is being fixed in the M1-M3 bundle (ohif/m1m3).
