@@ -89,7 +89,10 @@ export const niivueRoute = {
 
 // Cornerstone's segmentation evaluator wants a cornerstone tool group per pane;
 // nv-ohif's answers it for NiiVue panes and defers to cornerstone's elsewhere.
+// Only where the installed nv-ohif registers it (OHIF throws on an unknown evaluator).
+let hasNiivueSegmentationEvaluator = false;
 function niivueSegmentationEvaluator(evaluator) {
+  if (!hasNiivueSegmentationEvaluator) return evaluator;
   const name = typeof evaluator === 'string' ? evaluator : evaluator?.name;
   if (name !== 'evaluate.cornerstone.segmentation') return evaluator;
   return typeof evaluator === 'string'
@@ -145,6 +148,7 @@ function onModeEnter({ servicesManager, extensionManager, commandsManager }: wit
   // NiiVue mirrors the active primary tool of the 'default' tool group.
   this.initToolGroups?.({ extensionManager, toolGroupService, commandsManager, servicesManager });
 
+  hasNiivueSegmentationEvaluator = !!toolbarService._evaluateFunction?.[niivue.segmentationEvaluator];
   const toolbarButtons = [].concat(customizationService.getCustomization('toolbarButtons') ?? []);
   registerModeToolbar(
     { toolbarService },

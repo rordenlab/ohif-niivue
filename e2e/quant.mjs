@@ -1,0 +1,395 @@
+// M9/M10 parity: the same scripted ROI and threshold on cornerstone and NiiVue.
+// D6 (/tmtv vs /niivue-tmtv): RectangleROIStartEndThreshold, Max% (0.41) and
+// Range (PT 2.5-100, CT -1024..1024): TMTV and TLG within 2%, labelmap Dice
+// >= 0.98 matched by world position (D6-07/08/09).
+// D2 (/dynamic-volume vs /niivue-dynamic): SUM/AVERAGE/SUBTRACT over frames
+// 5..20, max voxel error < 1e-3 relative (zero rule: denominator floored at
+// 1e-3 x max |reference|), matched by world position (D2-10); a box ROI (full
+// range threshold) gives a time-activity curve whose per-frame mean is within
+// 1% of OHIF's ROI Stats CSV Mean row, once both routes report the same PT
+// units (D2-09/11). Cornerstone runs OHIF's own commands; NiiVue nv-ohif's.
+// Prints JSON; exit 1 on any miss.  node e2e/quant.mjs [d6|d2]
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+const require = createRequire(new URL('../viewers/package.json', import.meta.url))
+const { chromium } = require('@playwright/test')
+const studies = require('../scripts/studies.json')
+const GPU = ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist']
+const D2_FRAMES = 9400
+const RANGE = [5, 20]
+const problems = []
+
+async function open(route, uid) {
+  const browser = await chromium.launch({ args: GPU })
+  const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, acceptDownloads: true })
+  await page.addInitScript(() => {
+    localStorage.setItem('shownTours', JSON.stringify(['basicViewerTour']))
+    // Typed arrays out of the page as base64 (structured JSON would take minutes).
+    window.__b64 = a => {
+      const u = new Uint8Array(a.buffer, a.byteOffset, a.byteLength)
+      let s = ''
+      for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000))
+      return btoa(s)
+    }
+  })
+  let frames = 0
+  page.on('requestfinished', r => r.url().includes('/frames/') && frames++)
+  page.on('pageerror', e => problems.push(`${route}: pageerror ${e.message.slice(0, 200)}`))
+  await page.goto(`http://localhost:3000/${route}?StudyInstanceUIDs=${uid}`)
+  return { browser, page, frames: () => frames }
+}
+const decode = (b64, Type) => {
+  const b = Buffer.from(b64, 'base64')
+  return new Type(b.buffer, b.byteOffset, b.byteLength / Type.BYTES_PER_ELEMENT)
+}
+async function until(page, ok, ms, what) {
+  const t0 = Date.now()
+  while (Date.now() - t0 < ms) {
+    if (await ok().catch(() => false)) return true
+    await page.waitForTimeout(500)
+  }
+  problems.push(`${what}: not ready in ${ms / 1000} s`)
+  return false
+}
+const nvLoaded = page =>
+  page.evaluate(() => {
+    const p = [...document.querySelectorAll('[data-viewportid]')]
+    return p.length > 0 && p.every(e => e.dataset.loaded)
+  })
+
+// LPS world -> cornerstone voxel index on `g` ({dimensions, origin, spacing, direction}).
+function worldToIndex(g) {
+  const [nx, ny, nz] = g.dimensions
+  const d = g.direction
+  return p => {
+    const v = [p[0] - g.origin[0], p[1] - g.origin[1], p[2] - g.origin[2]]
+    const ijk = [0, 1, 2].map(a => Math.round((d[3 * a] * v[0] + d[3 * a + 1] * v[1] + d[3 * a + 2] * v[2]) / g.spacing[a]))
+    const [i, j, k] = ijk
+    return i < 0 || j < 0 || k < 0 || i >= nx || j >= ny || k >= nz ? -1 : i + j * nx + k * nx * ny
+  }
+}
+// Each NiiVue RAS voxel (dims, row-major 3x4 RAS affine) as a cornerstone index.
+function nvToCs(dims, affine, g) {
+  const toIdx = worldToIndex(g)
+  const [nx, ny, nz] = dims
+  const out = new Int32Array(nx * ny * nz)
+  let n = 0
+  for (let z = 0; z < nz; z++)
+    for (let y = 0; y < ny; y++)
+      for (let x = 0; x < nx; x++) {
+        const mm = [0, 1, 2].map(r => affine[4 * r] * x + affine[4 * r + 1] * y + affine[4 * r + 2] * z + affine[4 * r + 3])
+        out[n++] = toIdx([-mm[0], -mm[1], mm[2]])
+      }
+  return out
+}
+const within = (a, b, tol) => Math.abs(a - b) <= tol * Math.abs(b)
+
+// In-page (cornerstone): a RectangleROIStartEndThreshold annotation as the tool
+// leaves it, selected, from LPS corners and start/end z (projection points
+// recomputed as cornerstone's _computeProjectionPoints).
+const CS_HELPERS = () => {
+  window.__cs = () => window.extensionManager.getModuleEntry('@ohif/extension-cornerstone.utilityModule.common').exports.getCornerstoneLibraries()
+  window.__addRoi = (roi, volume, element) => {
+    const { cornerstoneTools: t } = window.__cs()
+    const { points, startCoordinate: s, endCoordinate: e } = roi
+    const step = volume.spacing[2]
+    const dir = Math.sign(e - s)
+    const projectionPoints = []
+    for (let d = 0; d < Math.abs(e - s); d += step) projectionPoints.push(points.map(p => [p[0], p[1], s + dir * d]))
+    const annotation = {
+      highlighted: false,
+      invalidated: false,
+      metadata: {
+        toolName: 'RectangleROIStartEndThreshold',
+        viewPlaneNormal: [0, 0, -1],
+        viewUp: [0, -1, 0],
+        FrameOfReferenceUID: volume.metadata.FrameOfReferenceUID,
+        referencedImageId: volume.imageIds[0],
+        volumeId: volume.volumeId,
+        spacingInNormal: step,
+      },
+      data: { label: '', startCoordinate: s, endCoordinate: e, handles: { points, activeHandleIndex: null, textBox: {} }, cachedStats: { projectionPoints } },
+    }
+    t.annotation.state.addAnnotation(annotation, element)
+    t.annotation.selection.setAnnotationSelected(annotation.annotationUID, true)
+    return annotation.annotationUID
+  }
+  window.__grid = v => ({ dimensions: [...v.dimensions], origin: [...v.origin], spacing: [...v.spacing], direction: [...v.direction] })
+  window.__element = () => {
+    const svc = window.services.cornerstoneViewportService
+    for (const id of svc.getViewportIds()) {
+      const el = svc.getCornerstoneViewport(id)?.element
+      if (el) return el
+    }
+  }
+}
+
+const CONFIGS = [
+  { strategy: 'roi_stat', weight: 0.41 },
+  { strategy: 'range', ptLower: 2.5, ptUpper: 100, ctLower: -1024, ctUpper: 1024 },
+]
+
+async function d6() {
+  const uid = studies.D6
+  const res = { cs: [], nv: [] }
+  // Cornerstone /tmtv.
+  {
+    const { browser, page } = await open('tmtv', uid)
+    await page.evaluate(CS_HELPERS)
+    const pt = async () =>
+      page.evaluate(() => {
+        const { cornerstone: cs } = window.__cs()
+        const m = window.services.hangingProtocolService.getMatchDetails().displaySetMatchDetails.get('ptDisplaySet')
+        const ds = window.services.displaySetService.getDisplaySetByUID(m.displaySetInstanceUID)
+        const v = cs.cache.getVolumeContainingImageId(ds.imageIds[0])?.volume
+        return !!v && v.voxelManager.getCompleteScalarDataArray().some(x => x > 0)
+      })
+    if (await until(page, pt, 300000, 'cs D6 PT volume')) {
+      await page.waitForTimeout(3000)
+      res.roi = await page.evaluate(() => {
+        // ROI: 17x17 voxels x 9.5 slices around the hottest voxel, corners on voxel centres.
+        const { cornerstone: cs } = window.__cs()
+        const m = window.services.hangingProtocolService.getMatchDetails().displaySetMatchDetails.get('ptDisplaySet')
+        const ds = window.services.displaySetService.getDisplaySetByUID(m.displaySetInstanceUID)
+        const v = cs.cache.getVolumeContainingImageId(ds.imageIds[0]).volume
+        const data = v.voxelManager.getCompleteScalarDataArray()
+        let hot = 0
+        for (let i = 1; i < data.length; i++) if (data[i] > data[hot]) hot = i
+        const [nx, ny] = v.dimensions
+        const ijk = [hot % nx, Math.floor(hot / nx) % ny, Math.floor(hot / (nx * ny))]
+        const w = (di, dj, dk) => [...v.imageData.indexToWorld([ijk[0] + di, ijk[1] + dj, ijk[2] + dk])]
+        const z0 = w(0, 0, -4)[2]
+        const sz = w(0, 0, 1)[2] - w(0, 0, 0)[2]
+        const points = [w(-8, -8, -4), w(8, -8, -4), w(-8, 8, -4), w(8, 8, -4)].map(p => [p[0], p[1], z0])
+        return { points, startCoordinate: z0, endCoordinate: z0 + 9.5 * sz, grid: window.__grid(v), hot: ijk }
+      })
+      for (const config of CONFIGS) {
+        res.cs.push(
+          await page.evaluate(
+            async ({ roi, config }) => {
+              const { cornerstone: cs, cornerstoneTools: t } = window.__cs()
+              const cm = window.commandsManager
+              const svc = window.services.segmentationService
+              t.annotation.state.removeAllAnnotations()
+              for (const s of svc.getSegmentations()) svc.remove(s.segmentationId)
+              const segmentationId = await cm.runCommand('createNewLabelmapFromPT', { label: 'Segmentation 1' })
+              const m = window.services.hangingProtocolService.getMatchDetails().displaySetMatchDetails.get('ptDisplaySet')
+              const ds = window.services.displaySetService.getDisplaySetByUID(m.displaySetInstanceUID)
+              const v = cs.cache.getVolumeContainingImageId(ds.imageIds[0]).volume
+              window.__addRoi(roi, v, window.__element())
+              await cm.runCommand('thresholdSegmentationByRectangleROITool', { segmentationId, config, segmentIndex: 1 })
+              const stats = await cm.runCommand('calculateTMTV', { segmentations: svc.getSegmentations() })
+              const lm = t.utilities.segmentation.getOrCreateSegmentationVolume(segmentationId)
+              const lab = lm.voxelManager.getCompleteScalarDataArray()
+              const idx = []
+              for (let i = 0; i < lab.length; i++) if (lab[i] === 1) idx.push(i)
+              return { tmtv: stats.tmtv, tlg: stats.tlg, idx: window.__b64(Int32Array.from(idx)), grid: window.__grid(lm) }
+            },
+            { roi: res.roi, config }
+          )
+        )
+      }
+    }
+    await browser.close()
+  }
+  // NiiVue /niivue-tmtv.
+  if (res.roi) {
+    const { browser, page } = await open('niivue-tmtv', uid)
+    if (await until(page, () => nvLoaded(page), 300000, 'nv D6 panes')) {
+      await page.waitForTimeout(3000)
+      for (const config of CONFIGS)
+        res.nv.push(
+          await page.evaluate(
+            async ({ roi, config }) => {
+              const cm = window.commandsManager
+              const r = await cm.runCommand('niivueROIThreshold', { ...config, segmentIndex: 1, roi })
+              const lm = await cm.runCommand('niivueGetLabelmap')
+              return r && lm && { tmtv: r.tmtv, tlg: r.tlg, count: r.count, label: window.__b64(lm.label), dims: lm.dims, affine: lm.affine }
+            },
+            { roi: { points: res.roi.points, startCoordinate: res.roi.startCoordinate, endCoordinate: res.roi.endCoordinate }, config }
+          )
+        )
+    }
+    await browser.close()
+  }
+  // Compare.
+  const summary = []
+  CONFIGS.forEach((config, k) => {
+    const cs = res.cs[k], nv = res.nv[k]
+    if (!cs || !nv) return problems.push(`D6 ${config.strategy}: missing result (cs ${!!cs}, nv ${!!nv})`)
+    const A = new Set(decode(cs.idx, Int32Array))
+    const map = nvToCs(nv.dims, nv.affine, cs.grid)
+    const label = decode(nv.label, Uint8Array)
+    let nB = 0, both = 0, outside = 0
+    for (let i = 0; i < label.length; i++) {
+      if (label[i] !== 1) continue
+      nB++
+      if (map[i] < 0) outside++
+      else if (A.has(map[i])) both++
+    }
+    const dice = A.size + nB ? (2 * both) / (A.size + nB) : 1
+    const row = { strategy: config.strategy, cs: { tmtv: cs.tmtv, tlg: cs.tlg, voxels: A.size }, nv: { tmtv: nv.tmtv, tlg: nv.tlg, voxels: nB }, dice, nvOutsideCsGrid: outside }
+    summary.push(row)
+    if (!A.size) problems.push(`D6 ${config.strategy}: cornerstone labelmap empty`)
+    if (!within(nv.tmtv, cs.tmtv, 0.02)) problems.push(`D6 ${config.strategy}: TMTV nv ${nv.tmtv} vs cs ${cs.tmtv} (> 2%)`)
+    if (!within(nv.tlg, cs.tlg, 0.02)) problems.push(`D6 ${config.strategy}: TLG nv ${nv.tlg} vs cs ${cs.tlg} (> 2%)`)
+    if (!(dice >= 0.98)) problems.push(`D6 ${config.strategy}: Dice ${dice.toFixed(4)} < 0.98`)
+  })
+  return { roi: res.roi && { ...res.roi, grid: undefined }, results: summary }
+}
+
+// PT units a route reports: cornerstone's dynamic volume scaling; NiiVue's
+// rule (nv-ohif suv.ts: BQML, ATTN+DECY corrected -> SUVbw).
+async function d2() {
+  const uid = studies.D2
+  const res = {}
+  const OPS = [
+    ['SUM', RANGE],
+    ['AVERAGE', RANGE],
+    ['SUBTRACT', RANGE],
+  ]
+  // Cornerstone /dynamic-volume.
+  {
+    const { browser, page, frames } = await open('dynamic-volume', uid)
+    await page.evaluate(CS_HELPERS)
+    if (await until(page, async () => frames() >= D2_FRAMES, 900000, 'cs D2 frames')) {
+      await page.waitForTimeout(5000)
+      res.cs = await page.evaluate(
+        async ({ OPS }) => {
+          const { cornerstone: cs, cornerstoneTools: t } = window.__cs()
+          const { cineService } = window.services
+          cineService.setIsCineEnabled(false)
+          const dv = cs.cache.getVolumes().find(v => v.isDynamicVolume?.())
+          const computed = {}
+          for (const [op, [a, b]] of OPS) {
+            const groups = op === 'SUBTRACT' ? [a, b] : Array.from({ length: b - a + 1 }, (_, i) => a + i)
+            computed[op] = window.__b64(t.utilities.dynamicVolume.generateImageFromTimeData(dv, op, { dimensionGroupNumbers: groups }))
+          }
+          return {
+            grid: window.__grid(dv),
+            units: dv.scaling?.PT?.suvbw ? 'SUV' : (dv.metadata?.Units ?? 'BQML'),
+            frames: dv.numDimensionGroups,
+            computed,
+          }
+        },
+        { OPS }
+      )
+      // Step 3, a box ROI around the volume centre, full-range threshold.
+      await page.evaluate(() => window.services.workflowStepsService.setActiveWorkflowStep('roiQuantification'))
+      await page.waitForTimeout(15000)
+      res.roi = await page.evaluate(() => {
+        const { cornerstone: cs } = window.__cs()
+        const dv = cs.cache.getVolumes().find(v => v.isDynamicVolume?.())
+        const c = dv.dimensions.map(d => Math.floor(d / 2))
+        const w = (di, dj, dk) => [...dv.imageData.indexToWorld([c[0] + di, c[1] + dj, c[2] + dk])]
+        const z0 = w(0, 0, -4)[2]
+        const sz = w(0, 0, 1)[2] - w(0, 0, 0)[2]
+        const points = [w(-5, -5, -4), w(5, -5, -4), w(-5, 5, -4), w(5, 5, -4)].map(p => [p[0], p[1], z0])
+        return { points, startCoordinate: z0, endCoordinate: z0 + 9.5 * sz }
+      })
+      const config = { strategy: 'range', ptLower: -1e30, ptUpper: 1e30, ctLower: -1e30, ctUpper: 1e30 }
+      const download = page.waitForEvent('download', { timeout: 120000 })
+      res.cs.tac = await page.evaluate(
+        async ({ roi, config }) => {
+          const { cornerstone: cs } = window.__cs()
+          const cm = window.commandsManager
+          const svc = window.services.segmentationService
+          const segmentationId = await cm.runCommand('createNewLabelMapForDynamicVolume', { label: 'Segmentation 1' })
+          const dv = cs.cache.getVolumes().find(v => v.isDynamicVolume?.())
+          window.__addRoi(roi, dv, window.__element())
+          await cm.runCommand('thresholdSegmentationByRectangleROITool', { segmentationId, config, segmentIndex: 1 })
+          await cm.runCommand('exportTimeReportCSV', { segmentations: svc.getSegmentations(), summaryStats: true, options: { filename: 'ROIStats.csv' } })
+          return { segmentationId }
+        },
+        { roi: res.roi, config }
+      )
+      const csv = readFileSync(await (await download).path(), 'utf8')
+      const mean = csv.split('\n').find(l => l.startsWith('Mean,'))
+      res.cs.tac.mean = mean ? mean.split(',').slice(2).map(Number) : null
+    }
+    await browser.close()
+  }
+  // NiiVue /niivue-dynamic.
+  if (res.cs) {
+    const { browser, page } = await open('niivue-dynamic', uid)
+    const ready = async () => (await nvLoaded(page)) && page.evaluate(() => !!document.querySelector('[data-frames]'))
+    if (await until(page, ready, 900000, 'nv D2 panes')) {
+      await page.waitForTimeout(5000)
+      res.nv = await page.evaluate(
+        async ({ OPS, roi }) => {
+          const cm = window.commandsManager
+          const { cineService, viewportGridService, displaySetService } = window.services
+          for (const id of viewportGridService.getState().viewports.keys()) cineService.setCine({ id, isPlaying: false })
+          const pt = displaySetService.getActiveDisplaySets().find(d => d.Modality === 'PT')
+          const i = pt?.instances?.[0] ?? {}
+          const corrected = [i.CorrectedImage].flat().join('\\').split('\\')
+          const units = i.Units === 'BQML' && corrected.includes('ATTN') && corrected.includes('DECY') ? 'SUV' : (i.Units ?? 'BQML')
+          const computed = {}
+          let grid
+          for (const [operation, [start, end]] of OPS) {
+            const r = await cm.runCommand('niivueComputeVolume', { operation, start, end, show: false })
+            if (!r) return { units, error: 'niivueComputeVolume returned nothing' }
+            computed[operation] = window.__b64(r.data)
+            grid = { dims: r.dims, affine: r.affine }
+          }
+          await cm.runCommand('niivueROIThreshold', { strategy: 'range', ptLower: -1e30, ptUpper: 1e30, ctLower: -1e30, ctUpper: 1e30, segmentIndex: 1, roi })
+          const tac = await cm.runCommand('niivueTimeActivity')
+          return { units, computed, grid, tac: tac?.curves.find(c => c.value === 1) }
+        },
+        { OPS, roi: res.roi }
+      )
+    }
+    await browser.close()
+  }
+  // Compare.
+  const out = { units: { cs: res.cs?.units, nv: res.nv?.units }, computed: {}, tac: null }
+  if (!res.cs || !res.nv) {
+    problems.push(`D2: missing result (cs ${!!res.cs}, nv ${!!res.nv})`)
+    return out
+  }
+  if (res.nv.error) problems.push(`D2 nv: ${res.nv.error}`)
+  if (res.cs.units !== res.nv.units) problems.push(`D2: PT units cs ${res.cs.units} vs nv ${res.nv.units}; values not comparable`)
+  if (res.nv.grid) {
+    const map = nvToCs(res.nv.grid.dims, res.nv.grid.affine, res.cs.grid)
+    for (const [op] of OPS) {
+      const ref = decode(res.cs.computed[op], Float32Array)
+      const got = decode(res.nv.computed[op], Float32Array)
+      let maxRef = 0
+      for (const v of ref) maxRef = Math.max(maxRef, Math.abs(v))
+      const floor = 1e-3 * maxRef
+      let worst = 0, at = -1, unmatched = 0
+      const seen = new Uint8Array(ref.length)
+      for (let i = 0; i < got.length; i++) {
+        const j = map[i]
+        if (j < 0 || seen[j]) {
+          unmatched++
+          continue
+        }
+        seen[j] = 1
+        const e = Math.abs(got[i] - ref[j]) / Math.max(Math.abs(ref[j]), floor)
+        if (e > worst) (worst = e), (at = j)
+      }
+      const missed = ref.length - seen.reduce((s, x) => s + x, 0)
+      out.computed[op] = { maxRelError: worst, atIndex: at, absFloor: floor, unmatchedNv: unmatched, unmatchedCs: missed }
+      if (unmatched || missed) problems.push(`D2 ${op}: grids differ (${unmatched} nv / ${missed} cs voxels unmatched)`)
+      if (!(worst < 1e-3)) problems.push(`D2 ${op}: max voxel error ${worst} >= 1e-3 rel`)
+    }
+  }
+  const a = res.cs.tac?.mean, b = res.nv.tac?.mean
+  out.tac = { csMean: a, nvMean: b, nvVoxels: res.nv.tac?.count }
+  if (!a?.length || !b?.length) problems.push('D2: TAC missing (cs ROI Stats Mean row or nv curve)')
+  else {
+    if (a.length !== b.length) problems.push(`D2: TAC frames cs ${a.length} vs nv ${b.length}`)
+    const worst = Math.max(...a.map((v, t) => Math.abs((b[t] ?? Number.NaN) - v) / Math.abs(v)))
+    out.tac.maxRelError = worst
+    if (!(worst <= 0.01)) problems.push(`D2: TAC mean max error ${worst} > 1%`)
+  }
+  return out
+}
+
+const which = process.argv[2]
+const summary = {}
+if (which !== 'd2') summary.d6 = await d6()
+if (which !== 'd6') summary.d2 = await d2()
+console.log(JSON.stringify({ ...summary, problems }, null, 1))
+process.exitCode = problems.length ? 1 : 0
