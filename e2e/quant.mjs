@@ -58,7 +58,7 @@ async function downloaded(page, act, what) {
     const dl = await d
     return { name: dl.suggestedFilename(), text: readFileSync(await dl.path(), 'utf8') }
   } catch (e) {
-    problems.push(`${what}: no download (${e.message.split('\n')[0]})`)
+    problems.push(`${what}: no download (${e.message.split('\n').slice(0, 3).join(' ')})`)
   }
 }
 // Opens side panel tab `name` unless `sel` is already visible (OHIF's tab buttons).
@@ -173,18 +173,22 @@ function roiCentre(roi) {
 
 // D2-10 4D/Computed toggle: ptAxial's crosshair readout (3 significant digits)
 // on the paused frame, after the panel's SUM (default range 1..40: the voxel's
-// sum from niivueComputeVolume), and back after its 4D button.
+// sum from niivueComputeVolume), and back after its 4D button. sumNoClick: the
+// readout before the crosshair moves again.
 async function toggle(page) {
   const pane = page.locator('[data-viewportid="ptAxial"]')
   const panel = page.locator('[data-cy="niivue-dynamic-volume-panel"]')
   const button4D = panel.locator('[data-cy="niivue-4d-dynamic"]')
   const read = async () => Number((await pane.locator('[data-cy="niivue-crosshair-value"]').innerText()).replace(/^Value:\s*~?/, '').split(' ')[0])
   const box = await pane.boundingBox()
+  // The readout follows the crosshair (locationChange): a slice scroll there and back refreshes it.
   const click = async () => {
-    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
-    await page.waitForTimeout(800)
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    for (const dy of [100, -100]) {
+      await page.mouse.wheel(0, dy)
+      await page.waitForTimeout(500)
+    }
   }
-  await page.locator('[data-cy="NiivueCrosshair"]').click({ timeout: 10000 })
   await click()
   const out = { frame: await read() }
   out.expectedSum = await page.evaluate(async () => {
@@ -234,8 +238,10 @@ async function brush(page, id, mm, threshold) {
       { id, mm }
     )
     await page.waitForTimeout(500)
-    await page.locator('[data-cy="NvSegmentationTools-split-button-secondary"]').click({ timeout: 10000 })
-    await page.locator(`[data-cy="${tool}"]`).click({ timeout: 10000 })
+    // The list item (the primary button repeats the active tool's data-cy); the list may still be open.
+    const listed = await page.locator(['NvRectangleROIStartEndThreshold', 'NvBrush', 'NvEraser', 'NvThreshold'].map(t => `[data-cy="${t}"]:visible`).join()).count()
+    if (listed < 4) await page.locator('[data-cy="NvSegmentationTools-split-button-secondary"]').click({ timeout: 10000 })
+    await page.locator(`[data-cy="${tool}"]`).last().click({ timeout: 10000 })
     await page.mouse.move(x - 15, y)
     await page.mouse.down()
     await page.mouse.move(x + 15, y, { steps: 10 })
@@ -396,7 +402,7 @@ async function d6() {
       }
       // D6-11 through the toolbar on ptAXIAL, across the hottest voxel; OHIF's default threshold-brush range.
       await page.evaluate(() => window.commandsManager.runCommand('niivueSetThresholdRange', { range: [2.5, 50] }))
-      res.brush = await brush(page, 'ptAXIAL', roiCentre(res.roi), true).catch(e => problems.push(`ptAXIAL brush: ${e.message.split('\n')[0]}`))
+      res.brush = await brush(page, 'ptAXIAL', roiCentre(res.roi), true).catch(e => problems.push(`ptAXIAL brush: ${e.message.split('\n').slice(0, 3).join(' ')}`))
     }
     await browser.close()
   }
@@ -558,7 +564,7 @@ async function d2() {
         },
         { OPS, roi: res.roi }
       )
-      res.nv.toggle = await toggle(page).catch(e => problems.push(`D2 toggle: ${e.message.split('\n')[0]}`))
+      res.nv.toggle = await toggle(page).catch(e => problems.push(`D2 toggle: ${e.message.split('\n').slice(0, 3).join(' ')}`))
       // Step 3 (D2-08/11): the label on every fusion pane, Brush/Eraser, the ROI panel's CSV buttons.
       await page.evaluate(() => window.services.workflowStepsService.setActiveWorkflowStep('roiQuantification'))
       await page.waitForTimeout(3000)
@@ -584,23 +590,26 @@ async function d2() {
         const lm = await window.commandsManager.runCommand('niivueGetLabelmap')
         return lm && { dims: lm.dims, affine: lm.affine }
       })
-      res.nv.brush = await brush(page, 'fusionAxial', roiCentre(res.roi), false).catch(e => problems.push(`fusionAxial brush: ${e.message.split('\n')[0]}`))
+      res.nv.labelPanesLater = await page.evaluate(ids => Object.fromEntries(ids.map(id => [id, window.__nv(id)?.drawingVolume?.img?.reduce((n, v) => n + (v === 1), 0) ?? null])), step3)
+      res.nv.brush = await brush(page, 'fusionAxial', roiCentre(res.roi), false).catch(e => problems.push(`fusionAxial brush: ${e.message.split('\n').slice(0, 3).join(' ')}`))
       // Step 4 (D2-09): OHIF's chart pane with one series per segment = nv-ohif's TAC.
       await page.evaluate(() => window.services.workflowStepsService.setActiveWorkflowStep('kineticAnalysis'))
-      await until(page, () => page.evaluate(() => !!document.querySelector('[data-viewportid="seriesChart"] svg path')), 60000, 'nv D2 step 4 chart')
+      // The chart pane (LineChartViewport) carries no data-viewportid: the svg outside every pane.
+      const chartSvg = () => [...document.querySelectorAll('svg')].find(s => !s.closest('[data-viewportid]') && s.getBoundingClientRect().height > 200)
+      await until(page, () => page.evaluate(`!!(${chartSvg})()?.querySelector('path')`), 60000, 'nv D2 step 4 chart')
       await page.waitForTimeout(3000)
-      res.nv.chart = await page.evaluate(async () => {
+      res.nv.chart = await page.evaluate(async chartSvg => {
         const tac = await window.commandsManager.runCommand('niivueTimeActivity')
         const ds = window.services.displaySetService.getActiveDisplaySets().filter(d => d.Modality === 'CHT').at(-1)
-        const pane = document.querySelector('[data-viewportid="seriesChart"]')
+        const pane = eval(`(${chartSvg})`)()?.parentElement
         return {
           panes: [...document.querySelectorAll('[data-viewportid]')].map(e => e.dataset.viewportid).sort(),
           tac,
           series: ds?.instance?.chartData?.series ?? [],
           pathPoints: [...(pane?.querySelectorAll('path') ?? [])].map(p => (p.getAttribute('d') ?? '').split(/[ML]/).length - 1),
-          text: pane?.innerText ?? '',
+          text: pane?.innerText ?? pane?.textContent ?? '',
         }
-      })
+      }, chartSvg.toString())
       await page.screenshot({ path: `${OUT}nv-D2-step4.png` })
     }
     await browser.close()
@@ -691,7 +700,7 @@ async function d2() {
   else {
     const curves = ch.tac?.curves ?? []
     out.chart = { panes: ch.panes, series: ch.series.map(s => ({ label: s.label, points: s.points.length })), pathPoints: ch.pathPoints }
-    if (ch.panes.join() !== 'fusionAxial,fusionCoronal,fusionSagittal,seriesChart') problems.push(`D2 step 4 panes ${ch.panes}`)
+    if (ch.panes.join() !== 'fusionAxial,fusionCoronal,fusionSagittal') problems.push(`D2 step 4 panes ${ch.panes}`)
     if (!curves.length || ch.series.length !== curves.length) problems.push(`D2 chart: ${ch.series.length} series for ${curves.length} curves`)
     ch.series.forEach((s, k) => {
       const c = curves[k]
