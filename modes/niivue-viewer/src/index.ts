@@ -6,6 +6,7 @@ import {
   basicRoute,
   cornerstone,
   dicomecg,
+  dicomRT,
   dicomSeg,
   dicomvideo,
   extensionDependencies as basicDependencies,
@@ -56,21 +57,25 @@ export const niivueLayout = {
     viewports: [
       {
         namespace: niivue.viewport,
-        // A SEG shows as a NiiVue drawing over the series it references.
+        // A SEG or RTSTRUCT shows as a NiiVue drawing over the series it references.
         displaySetsToDisplay: [
           ohif.sopClassHandler,
           niivue.wsiSopClassHandler,
           dicomSeg.sopClassHandler,
+          dicomRT.sopClassHandler,
         ],
       },
       {
         namespace: cornerstone.viewport,
         displaySetsToDisplay: [dicomvideo.sopClassHandler, dicomecg.sopClassHandler],
       },
-      // SR, PDF, PMAP and RT keep their own (Cornerstone-based) viewports.
+      // SR, PDF and PMAP keep their own (Cornerstone-based) viewports.
       ...basicLayout.props.viewports
         .slice(1)
-        .filter(viewport => viewport.namespace !== dicomSeg.viewport),
+        .filter(
+          viewport =>
+            viewport.namespace !== dicomSeg.viewport && viewport.namespace !== dicomRT.viewport
+        ),
     ],
   },
 };

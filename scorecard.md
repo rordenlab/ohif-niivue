@@ -167,10 +167,10 @@ cornerstone `/viewer`: 95 pass, 3 fail (DicomTagBrowser: `Layout`/`MoreTools` bu
 
 | ID | Tier | Action → expected | M | State | Evidence | Blocker/approval |
 |---|---|---|---|---|---|---|
-| D4-01 | C | RT hydrate prompt; accept → ROIs overlaid on CT | M5 | not started | | |
-| D4-02 | C | Rasterization: contour alignment, holes, slice placement numerically verified; loss recorded | M5 | not started | | |
-| D4-03 | C | ROI list with colours; visibility; jump | M5 | not started | | |
-| D4-04 | C | Fill / outline display (outline ≈ contour look) | M5 | not started | | |
+| D4-01 | C | RT hydrate prompt; accept → ROIs overlaid on CT | M5 | in progress | RTSTRUCT routes to the NiiVue pane and shows as a drawing over the CT (31 ROIs). No hydrate prompt yet (as D1-01). | e2e/out/nv-D4-rt*.png |
+| D4-02 | C | Rasterization: contour alignment, holes, slice placement numerically verified; loss recorded | M5 | pass | Rasterized even-odd on the CT grid: contours on CT slices (residual 0 voxels); area error vs hole-aware polygon area <=1.37% (lenses, chiasm), <0.4% elsewhere; L/R correct. Loss recorded: one label per voxel, so covered ROIs (Brain under optBRAIN, GTV/PTV totals) show when the covering ROI is hidden. Fill 34 ms, refill 4 ms. | e2e/out/nv-D4-rt-raster-check.txt |
+| D4-03 | C | ROI list with colours; visibility; jump | M5 | pass | OHIF's segmentation panel lists the ROIs with colours; visibility and jump (Lens - Lt) reach the drawing. | e2e/out/nv-D4-rt*.png |
+| D4-04 | C | Fill / outline display (outline ≈ contour look) | M5 | pass | Fill / Outline display via the panel (outline width not mapped). | e2e/out/nv-D4-rt*.png |
 | D4-05 | C | Save → RTSS round-trip in both viewers | M5 | not started | | |
 
 ## D5 MPR + 3D
