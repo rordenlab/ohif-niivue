@@ -75,9 +75,9 @@ Why: OHIF consumes packed tarballs, not symlinks (bundled duplicates break float
 | `plan-niivue4ohif.md` | goal, decisions, gates, milestones, Status, sign-off queue |
 | `scorecard.md` | per-demo parity rows with evidence |
 | `audit_response.md` | audit findings and resolutions |
-| `scripts/` | `mirror`, `store`, `serve`, `import`, `setup`, `repack`, `quick`, `patch-viewers`, `studies.json` |
+| `scripts/` | `mirror`, `store`, `serve`, `import`, `setup`, `repack`, `quick`, `patch-viewers`, `consumer-check` (packed nv-ohif + documented pluginConfig → every NiiVue route), `studies.json` |
 | `config/niivue4ohif.js` | OHIF app config (local data source, modes) |
-| `modes/` | NiiVue modes: `niivue-{viewer,segmentation,dynamic,tmtv,microscopy}` |
+| `modes/` | legacy NiiVue modes, used only with an nv-ohif packed before M11; the modes now live in nv-ohif `src/modes/` (`@niivue/nv-ohif/modes/*`) |
 | `e2e/` | Playwright harness; output in `e2e/out/` |
 | `data/` | mirror (`www/`, `manifest.jsonl`), logs, `rig-versions.txt`: Viewers SHA, mono source SHA, **installed** tarballs + sha1 (gitignored). `NIIVUE4OHIF_DATA=<dir>` points the mirror/server at another store (cold-cache tests) |
 | `tarballs/` | packed mono packages (generated) |

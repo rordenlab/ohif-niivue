@@ -1,24 +1,20 @@
-// Idempotently wire rig modes + packed NiiVue tarballs into the viewers/ worktree.
-import { cpSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+// Idempotently wire packed NiiVue tarballs and nv-ohif's modes into the viewers/ worktree.
+import { cpSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
+import { nvPluginConfig } from './nv-plugin-config.mjs'
 const rig = new URL('..', import.meta.url).pathname
 const vw = rig + 'viewers/'
 
-const modes = readdirSync(rig + 'modes')
-for (const m of modes) cpSync(`${rig}modes/${m}`, `${vw}modes/${m}`, { recursive: true, filter: p => !/\/(node_modules|dist)(\/|$)/.test(p.slice(rig.length)) })
-
-const pcPath = vw + 'platform/app/pluginConfig.json'
-const pc = JSON.parse(readFileSync(pcPath, 'utf8'))
-if (!pc.extensions.some(e => e.packageName === '@niivue/nv-ohif')) {
-  // After cornerstone: nv-ohif's command contexts must register later (see nv-ohif README).
-  const i = pc.extensions.findIndex(e => e.packageName === '@ohif/extension-cornerstone')
-  pc.extensions.splice(i + 1, 0, { packageName: '@niivue/nv-ohif', default: false })
+// Patches start from the pinned (HEAD) file, so editing a patch here re-applies;
+// later patches to the same file in this run build on the earlier ones.
+const patched = new Set()
+const pinned = file => patched.has(file) ? readFileSync(vw + file, 'utf8') : execFileSync('git', ['-C', vw, 'show', `HEAD:${file}`], { encoding: 'utf8' })
+const patchFile = (file, from, to) => {
+  const src = pinned(file)
+  patched.add(file)
+  if (!src.includes(from)) throw new Error(`patch anchor missing in ${file}`)
+  writeFileSync(vw + file, src.replaceAll(from, to))
 }
-for (const m of modes) {
-  const name = JSON.parse(readFileSync(`${rig}modes/${m}/package.json`, 'utf8')).name
-  if (!pc.modes.some(e => e.packageName === name)) pc.modes.push({ packageName: name })
-}
-writeFileSync(pcPath, JSON.stringify(pc, null, 2) + '\n')
 
 // Newest by mtime: repack.sh names tarballs <pkg>-<version>+<sha>.tgz.
 const tgz = readdirSync(rig + 'tarballs').filter(f => f.endsWith('.tgz'))
@@ -32,23 +28,41 @@ let ws = readFileSync(wsPath, 'utf8')
 if (!ws.includes('overrides:\n')) throw new Error('pnpm-workspace.yaml has no overrides: block')
 if (ws.split(START).length !== ws.split(END).length) throw new Error('unbalanced niivue4ohif rig markers in pnpm-workspace.yaml')
 if (!latest.size) throw new Error('no tarballs/*.tgz: run scripts/repack.sh')
+const tgzPath = p => `${rig}tarballs/${latest.get(p)}`
 // Drop earlier rig blocks (string split: the markers hold regex metacharacters).
 while (ws.includes(START)) ws = ws.slice(0, ws.indexOf(START)) + ws.slice(ws.indexOf(END, ws.indexOf(START)) + END.length)
 ws = ws.replace('overrides:\n', 'overrides:\n' + block)
 if (!ws.includes('cbor-extract')) ws = ws.replace('allowBuilds:\n', 'allowBuilds:\n  cbor-extract: false\n')
 writeFileSync(wsPath, ws)
+
+// nv-ohif's documented pluginConfig (its README), merged into OHIF's pinned one.
+// An nv-ohif packed before M11 has none: wire the rig's own modes/ instead.
+let nvpc = nvPluginConfig(tgzPath('@niivue/nv-ohif'))
+if (nvpc) {
+  for (const d of readdirSync(vw + 'modes')) if (d.startsWith('niivue-')) rmSync(vw + 'modes/' + d, { recursive: true })
+  // Nothing in the workspace depends on nv-ohif now: the app root installs it (README).
+  const rootPkg = JSON.parse(pinned('package.json'))
+  for (const p of ['@niivue/nv-ohif', '@niivue/niivue']) rootPkg.dependencies[p] = 'file:' + tgzPath(p)
+  writeFileSync(vw + 'package.json', JSON.stringify(rootPkg, null, 2) + '\n')
+  patched.add('package.json')
+} else {
+  const modes = readdirSync(rig + 'modes')
+  for (const m of modes) cpSync(`${rig}modes/${m}`, `${vw}modes/${m}`, { recursive: true, filter: p => !/\/(node_modules|dist)(\/|$)/.test(p.slice(rig.length)) })
+  nvpc = {
+    extensions: [{ packageName: '@niivue/nv-ohif', default: false }],
+    modes: modes.map(m => ({ packageName: JSON.parse(readFileSync(`${rig}modes/${m}/package.json`, 'utf8')).name })),
+  }
+  writeFileSync(vw + 'package.json', pinned('package.json'))
+}
+const pcFile = 'platform/app/pluginConfig.json'
+const pc = JSON.parse(pinned(pcFile))
+// After cornerstone: nv-ohif's command contexts must register later (see nv-ohif README).
+pc.extensions.splice(pc.extensions.findIndex(e => e.packageName === '@ohif/extension-cornerstone') + 1, 0, ...nvpc.extensions)
+pc.modes.push(...nvpc.modes)
+writeFileSync(vw + pcFile, JSON.stringify(pc, null, 2) + '\n')
 // OHIF's own Playwright specs as the parity oracle (e2e/specs.sh): map their 'viewer'
 // mode to a NiiVue route, and record screenshots instead of comparing them to
 // cornerstone's pixels (their functional and numeric assertions still run).
-// Patches the pinned (HEAD) file, so editing a patch here re-applies cleanly.
-// From the pinned HEAD file (so edits re-apply), building on this run's earlier patches to it.
-const patched = new Set()
-const patchFile = (file, from, to) => {
-  const src = patched.has(file) ? readFileSync(vw + file, 'utf8') : execFileSync('git', ['-C', vw, 'show', `HEAD:${file}`], { encoding: 'utf8' })
-  patched.add(file)
-  if (!src.includes(from)) throw new Error(`patch anchor missing in ${file}`)
-  writeFileSync(vw + file, src.replaceAll(from, to))
-}
 patchFile('tests/utils/visitStudy.ts', "const mode = options.mode || 'viewer';",
   "const mode = (options.mode || 'viewer') === 'viewer' ? process.env.OHIF_VIEWER_MODE || 'viewer' : options.mode;")
 patchFile('tests/utils/checkForScreenshot.ts', '      await expect(locator).toHaveScreenshot(screenshotPath, {',
@@ -131,4 +145,4 @@ patchFile('tests/utils/expectAnnotationText.ts',
     await expect(svgTextLines.nth(0)).toHaveText(expectedText);
   }`)
 cpSync(rig + 'e2e/specs.config.ts', vw + 'playwright.niivue.config.ts')
-console.log('patched:', modes.join(', '), '|', [...latest.values()].join(', '))
+console.log('patched:', nvpc.modes.map(m => m.packageName).join(', '), '|', [...latest.values()].join(', '))

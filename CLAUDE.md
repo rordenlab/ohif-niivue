@@ -47,7 +47,7 @@ Break-fast (plan **Test cadence**): while working, only unit tests + typecheck o
 - nv-ohif typechecks against niivue's built d.ts: build niivue after core API changes (`repack.sh niivue nv-ohif`).
 - Core public API change: run `bunx nx run ipyniivue:codegen` and commit the generated bindings.
 - OHIF's own hanging protocols (e.g. `mprAnd3DVolumeViewport`) work on NiiVue routes; the mode routes viewports by SOP class.
-- OHIF registers one route per mode; a new demo route needs its own mode under `modes/`.
+- OHIF registers one route per mode; a new demo route needs its own mode: nv-ohif `src/modes/` (`niivueMode` factory), an `exports` subpath, and an entry in the README's pluginConfig block (patch-viewers and `bun scripts/consumer-check.mjs` read it from the tarball). Rig `modes/` is the fallback for an nv-ohif packed before M11; delete it once integration carries M11.
 - e2e must show positive load evidence (frames fetched, canvas, no 404 page). A nonempty page or screenshot is not a pass; never weaken checks, declare in `KNOWN` + scorecard instead.
 - nv-ohif's RetrieveInstance 403 probe is expected (falls back to frames).
 - Versions/SHAs of a run: `data/rig-versions.txt` (written by setup): source HEAD and the tarballs actually installed (their `+sha`) can differ. Repack after merging into integration, or evidence is attributed to code not installed.
