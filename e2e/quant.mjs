@@ -173,8 +173,8 @@ function roiCentre(roi) {
 
 // D2-10 4D/Computed toggle: ptAxial's crosshair readout (3 significant digits)
 // on the paused frame, after the panel's SUM (default range 1..40: the voxel's
-// sum from niivueComputeVolume), and back after its 4D button. sumNoClick: the
-// readout before the crosshair moves again.
+// sum from niivueComputeVolume), and back after its 4D button; read right after
+// each click and again after a crosshair move.
 async function toggle(page) {
   const pane = page.locator('[data-viewportid="ptAxial"]')
   const panel = page.locator('[data-cy="niivue-dynamic-volume-panel"]')
@@ -204,16 +204,19 @@ async function toggle(page) {
   })
   await panel.locator('[data-cy="niivue-4d-compute"] button', { hasText: 'SUM' }).click({ timeout: 10000 })
   await page.waitForTimeout(2000)
-  out.sumNoClick = await read()
+  out.sumNoMove = await read()
   await click()
   out.sum = await read()
   out.button4D = await button4D.isVisible()
   await button4D.click({ timeout: 10000 })
   await page.waitForTimeout(2000)
+  out.backNoMove = await read()
   await click()
   out.back = await read()
   out.button4DAfter = await button4D.isVisible()
   const shown = (v, ref) => Math.abs(v - ref) <= 0.006 * Math.abs(ref)
+  if (!shown(out.sumNoMove, out.expectedSum)) problems.push(`D2 toggle: readout ${out.sumNoMove} right after SUM, voxel sum ${out.expectedSum} (stale until the crosshair moves)`)
+  if (out.backNoMove !== out.frame) problems.push(`D2 toggle: readout ${out.backNoMove} right after 4D, frame ${out.frame}`)
   if (!shown(out.sum, out.expectedSum)) problems.push(`D2 toggle: SUM shows ${out.sum}, voxel sum ${out.expectedSum}`)
   if (shown(out.sum, out.frame)) problems.push(`D2 toggle: SUM ${out.sum} indistinguishable from frame ${out.frame}`)
   if (out.back !== out.frame) problems.push(`D2 toggle: 4D shows ${out.back}, frame was ${out.frame}`)
@@ -406,8 +409,7 @@ async function d6() {
         await showPanel(page, 'tmtv', '[data-cy="exportTmtvCsvReport"]')
         res.nv.at(-1).csv = await downloaded(page, () => page.locator('[data-cy="exportTmtvCsvReport"]').click({ timeout: 10000 }), `nv D6 ${config.strategy} TMTV CSV`)
       }
-      // D6-11 through the toolbar on ptAXIAL, across the hottest voxel; OHIF's default threshold-brush range.
-      await page.evaluate(() => window.commandsManager.runCommand('niivueSetThresholdRange', { range: [2.5, 50] }))
+      // D6-11 through the toolbar on ptAXIAL, across the hottest voxel; the threshold brush keeps its range (OHIF's default 2.5-50; no UI for it here).
       res.brush = await brush(page, 'ptAXIAL', roiCentre(res.roi), true).catch(e => problems.push(`ptAXIAL brush: ${e.message.replace(/\u001b\[\d+m/g, '').split('\n').slice(0, 12).join(' ')}`))
     }
     await browser.close()
@@ -586,7 +588,12 @@ async function d2() {
       )
       const step3 = Object.keys(res.nv.labelPanes)
       if (step3.sort().join() !== 'fusionAxial,fusionCoronal,fusionSagittal') problems.push(`D2 step 3 panes ${step3}`)
-      for (const [id, n] of Object.entries(res.nv.labelPanes)) if (!n) problems.push(`D2 step 3: ${id} shows no segment 1 label`)
+      for (const [id, n] of Object.entries(res.nv.labelPanes)) if (!n) problems.push(`D2 step 3: ${id} shows no segment 1 label thresholded in step 1 (re-hung pane)`)
+      // The ROI threshold run in step 3 (where OHIF's panel and tools are) reaches every fusion pane.
+      await page.evaluate(roi => window.commandsManager.runCommand('niivueROIThreshold', { strategy: 'range', ptLower: -1e30, ptUpper: 1e30, ctLower: -1e30, ctUpper: 1e30, segmentIndex: 1, roi }), res.roi)
+      await page.waitForTimeout(2000)
+      res.nv.labelPanesStep3 = await page.evaluate(ids => Object.fromEntries(ids.map(id => [id, window.__nv(id)?.drawingVolume?.img?.reduce((n, v) => n + (v === 1), 0) ?? null])), step3)
+      for (const [id, n] of Object.entries(res.nv.labelPanesStep3)) if (!n) problems.push(`D2 step 3: ${id} shows no label after a step-3 ROI threshold`)
       await page.screenshot({ path: `${OUT}nv-D2-step3.png` })
       await showPanel(page, 'roi-quantification', '[data-cy="niivue-roi-panel"]')
       const roiPanel = page.locator('[data-cy="niivue-roi-panel"]')
@@ -596,7 +603,6 @@ async function d2() {
         const lm = await window.commandsManager.runCommand('niivueGetLabelmap')
         return lm && { dims: lm.dims, affine: lm.affine }
       })
-      res.nv.labelPanesLater = await page.evaluate(ids => Object.fromEntries(ids.map(id => [id, window.__nv(id)?.drawingVolume?.img?.reduce((n, v) => n + (v === 1), 0) ?? null])), step3)
       res.nv.brush = await brush(page, 'fusionAxial', roiCentre(res.roi), false).catch(async e => (await page.screenshot({ path: `${OUT}nv-D2-brush-fail.png` }), 0) || problems.push(`fusionAxial brush: ${e.message.replace(/\u001b\[\d+m/g, '').split('\n').slice(0, 12).join(' ')}`))
       // Step 4 (D2-09): OHIF's chart pane with one series per segment = nv-ohif's TAC.
       await page.evaluate(() => window.services.workflowStepsService.setActiveWorkflowStep('kineticAnalysis'))
@@ -717,6 +723,7 @@ async function d2() {
     if (ch.pathPoints.filter(n => n >= D2_TIMEPOINTS).length < ch.series.length) problems.push(`D2 chart: drawn paths ${ch.pathPoints}, want ${ch.series.length} of >= ${D2_TIMEPOINTS} points`)
   }
   out.toggle = res.nv.toggle
+  out.labelPanes = { afterRehang: res.nv.labelPanes, afterStep3Threshold: res.nv.labelPanesStep3 }
   out.brush = res.nv.brush
   return out
 }

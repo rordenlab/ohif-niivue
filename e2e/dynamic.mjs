@@ -212,16 +212,21 @@ async function run(route, prefix) {
       await page.mouse.up()
       await page.waitForTimeout(1000)
     }
-    await drag('Pan', 60, 40)
-    await drag('Zoom', 0, -80)
-    const after = Object.fromEntries(await Promise.all(ids.map(async id => [id, await nvWindow(page, id)])))
-    result.camera = { before, after }
-    const src = after.ctAxial
-    if (sameWindow(src, before.ctAxial, 0.05)) problems.push('nv: Pan/Zoom drag did not change ctAxial')
-    for (const id of ['ptAxial', 'fusionAxial'])
-      if (!sameWindow(after[id], src)) problems.push(`nv: ${id} window ${JSON.stringify(after[id])} != ctAxial ${JSON.stringify(src)}`)
-    for (const id of ids.filter(id => !id.endsWith('Axial')))
-      if (!sameWindow(after[id], before[id], 1e-3)) problems.push(`nv: ${id} window changed by an axial Pan/Zoom`)
+    const windows = () => Promise.all(ids.map(async id => [id, await nvWindow(page, id)])).then(Object.fromEntries)
+    result.camera = { before }
+    for (const [tool, dx, dy] of [['Pan', 60, 40], ['Zoom', 0, -80]]) {
+      const was = result.camera[tool === 'Pan' ? 'before' : 'Pan']
+      await drag(tool, dx, dy)
+      const now = (result.camera[tool] = await windows())
+      const src = now.ctAxial
+      const moved = src.centre.some((v, i) => Math.abs(v - was.ctAxial.centre[i]) > 1)
+      const zoomed = Math.abs(src.mmPerPx - was.ctAxial.mmPerPx) > 0.05 * was.ctAxial.mmPerPx
+      if (tool === 'Pan' ? !moved || zoomed : !zoomed) problems.push(`nv: ${tool} drag left ctAxial ${JSON.stringify(was.ctAxial)} -> ${JSON.stringify(src)}`)
+      for (const id of ['ptAxial', 'fusionAxial'])
+        if (!sameWindow(now[id], src)) problems.push(`nv: after ${tool} ${id} window ${JSON.stringify(now[id])} != ctAxial ${JSON.stringify(src)}`)
+      for (const id of ids.filter(id => !id.endsWith('Axial')))
+        if (!sameWindow(now[id], before[id], 1e-3)) problems.push(`nv: ${id} window changed by an axial ${tool}`)
+    }
   }
   await browser.close()
   return result

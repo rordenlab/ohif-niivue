@@ -232,20 +232,19 @@ async function mpr() {
     // NiivueCrosshair toggles visibility; OHIF's Crosshairs tool = NiiVue crosshair drag mode.
     await nv.evaluate(() => window.commandsManager.runCommand('setToolActive', { toolName: 'Crosshairs' }))
     const c0 = await nvState(nv, 'coronal'), s0 = await nvState(nv, 'sagittal')
+    const boxes = [await paneBox(nv, 'coronal'), await paneBox(nv, 'sagittal')]
+    const lines0 = await Promise.all(boxes.map(async b => redLines(nv, await shot(nv, b))))
     await nv.mouse.click(axial.x + axial.width * 0.35, axial.y + axial.height * 0.4)
     await nv.waitForTimeout(800)
     const a = await nvState(nv, 'axial'), c = await nvState(nv, 'coronal'), s = await nvState(nv, 'sagittal')
     await nv.screenshot({ path: `${out}nv-rows-crosshair.png` })
     const moved = !same(c.crosshair, c0.crosshair) && !same(s.crosshair, s0.crosshair)
     const linked = same(a.crosshair, c.crosshair, 1e-3) && same(a.crosshair, s.crosshair, 1e-3)
-    // Cornerstone's Crosshairs draws each linked plane as a line in the other panes; NiiVue draws its crosshair lines the same way.
-    const lines = await nv.evaluate(() =>
-      ['coronal', 'sagittal'].map(v => {
-        const nv = window.__nvOf(document.querySelector(`[data-view="${v}"]`))
-        return nv.crosshairWidth > 0 && Array.from(nv.crosshairColor)[3] > 0
-      })
-    )
-    return [moved && linked && lines.every(Boolean), `axial click -> crosshair ${a.crosshair.map(v => v.toFixed(3))}; coronal/sagittal moved ${moved}, equal ${linked}; crosshair lines drawn there ${lines} (nv-rows-crosshair.png)`]
+    // Cornerstone's Crosshairs draws each linked plane as a line in the other panes: NiiVue's
+    // crosshair lines must be on screen there and move with the click (pixels, not options).
+    const lines1 = await Promise.all(boxes.map(async b => redLines(nv, await shot(nv, b))))
+    const drawnMoved = lines1.map((l, i) => l.cols.length > 0 && l.rows.length > 0 && JSON.stringify(l) !== JSON.stringify(lines0[i]))
+    return [moved && linked && drawnMoved.every(Boolean), `axial click -> crosshair ${a.crosshair.map(v => v.toFixed(3))}; coronal/sagittal state moved ${moved}, equal ${linked}; red line px (cols|rows) coronal ${JSON.stringify(lines0[0])} -> ${JSON.stringify(lines1[0])}, sagittal ${JSON.stringify(lines0[1])} -> ${JSON.stringify(lines1[1])} (nv-rows-crosshair.png)`]
   })
 
   // W/L drag and presets 1-5: same keys on both routes, readouts compared.
@@ -314,6 +313,22 @@ const pngStats = (page, buf) =>
     for (let i = 0; i < d.length; i += 4) levels.add(d[i])
     return [bmp.width, bmp.height, levels.size]
   }, buf.toString('base64'))
+// Screen columns / rows of a PNG that are mostly crosshair red (full-length lines).
+const redLines = (page, buf) =>
+  page.evaluate(async b64 => {
+    const bmp = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob())
+    const w = bmp.width, h = bmp.height
+    const c = new OffscreenCanvas(w, h).getContext('2d')
+    c.drawImage(bmp, 0, 0)
+    const d = c.getImageData(0, 0, w, h).data
+    const col = new Uint32Array(w), row = new Uint32Array(h)
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const i = 4 * (y * w + x)
+        if (d[i] > 90 && d[i] > 3 * (d[i + 1] + d[i + 2])) col[x]++, row[y]++
+      }
+    return { cols: [...col.keys()].filter(x => col[x] > 0.4 * h), rows: [...row.keys()].filter(y => row[y] > 0.4 * w) }
+  }, buf.toString('base64'))
 const loadSeries = async (page, text) => {
   await page.getByText(text, { exact: true }).first().dblclick()
   await page.waitForTimeout(1000)
@@ -350,6 +365,7 @@ async function layout() {
     return grid()
   }
   const cycles = []
+  const gl0 = await nv.evaluate(() => ({ ...window.__gl }))
   await check('C07', async () => {
     for (let i = 0; i < 3; i++) {
       const g = {
@@ -367,8 +383,10 @@ async function layout() {
   })
   await check('D5-08', async () => {
     const live = cycles.map(c => c.gl.created - c.gl.released)
+    const live0 = gl0.created - gl0.released
     const last = cycles.at(-1).gl
-    return [cycles.length === 3 && last.lost === 0 && live[2] <= live[0] && !warnings.length, `3 layout cycles (1x2, 2x2, MPR, 1x1): live contexts per cycle ${live}; created ${last.created}, released ${last.released}, lost on page ${last.lost}; GL warnings ${warnings.length ? warnings : 'none'}`]
+    // Every cycle ends on 1x1, as it began: live contexts must return to the starting count.
+    return [cycles.length === 3 && last.lost === 0 && live.every(n => n <= live0) && !warnings.length, `3 layout cycles (1x2, 2x2, MPR, 1x1): live contexts before ${live0}, after each cycle ${live}; created ${last.created}, released ${last.released}, lost on page ${last.lost}; GL warnings ${warnings.length ? warnings : 'none'}`]
   })
   await nv.context().close()
 }
@@ -550,6 +568,7 @@ async function rotate() {
       await page.waitForTimeout(700)
       if (isNv(route) && seq.length === 1) changed = !(await shot(page, b)).equals(img0)
       seq.push(await presentation(page, isNv(route)))
+      if (k === 'h') await page.screenshot({ path: `${out}${isNv(route) ? 'nv' : 'cs'}-rows-rotate-h.png`, clip: b })
     }
     await page.screenshot({ path: `${out}${isNv(route) ? 'nv' : 'cs'}-rows-rotate.png` })
     seqs[route] = seq.map(p => `${p.rotation}${p.flipH ? 'H' : ''}${p.flipV ? 'V' : ''}`)
@@ -566,5 +585,6 @@ for (const [name, fn] of Object.entries(groups))
   if (!want.length || want.includes(name))
     await fn().catch(e => report(name, false, `group error: ${e.message.split("\n").slice(0, 3).join(" ")}`))
 await browser.close()
-console.log(JSON.stringify({ pass: results.filter(r => r.pass).length, fail: results.filter(r => !r.pass).map(r => r.row), seconds: Math.round((Date.now() - t0) / 1000) }))
+const build = readFileSync(new URL('../data/rig-versions.txt', import.meta.url), 'utf8').trim().split('\n').filter(l => /nv-ohif/.test(l)).at(-1)
+console.log(JSON.stringify({ build, pass: results.filter(r => r.pass).length, fail: results.filter(r => !r.pass).map(r => r.row), seconds: Math.round((Date.now() - t0) / 1000) }))
 process.exitCode = results.every(r => r.pass) ? 0 : 1

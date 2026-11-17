@@ -19,7 +19,7 @@ const uid = require('../scripts/studies.json').D1
 const out = new URL('out/', import.meta.url).pathname
 const GPU = ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist']
 const PORT = 5000 + Math.floor(Math.random() * 40) + 60 // 5060..5099, apart from :5050
-const LABEL = `e2e seg ${Date.now()}`
+const LABEL = `e2e M8 ${Date.now()}`
 const problems = []
 const result = {}
 const check = (ok, what) => ok || problems.push(what)
@@ -324,13 +324,7 @@ async function edit() {
     if (await until(page, async () => (await panelRows(page))?.label === LABEL, 30000, 'save SEG: stored SEG not hydrated in the session')) {
       await moreMenu(page, 'Save', 'DICOM RTSS')
       await until(page, async () => (await qidoSeries()).some(s => s.modality === 'RTSTRUCT' && s.description === LABEL), 30000, 'save RTSS: not in QIDO')
-    } else if (process.env.DEBUG) result.debug = await page.evaluate(() => {
-      const { segmentationService: ss, viewportGridService: vg, displaySetService: ds } = window.services
-      const vp = [...vg.getState().viewports.values()].map(v => ({ id: v.viewportId, ds: v.displaySetInstanceUIDs.map(u => { const d = ds.getDisplaySetByUID(u); return [d?.Modality, d?.SeriesDescription, d?.isHydrated, d?.isLoaded, u] }) }))
-      const segs = ss.getSegmentations().map(x => [x.segmentationId, x.label, Object.keys(x.segments)])
-      const all = ds.getActiveDisplaySets().map(d => [d.Modality, d.SeriesDescription, d.isHydrated, d.displaySetInstanceUID, d.referencedDisplaySetInstanceUID, d.referencedSeriesInstanceUID, d.isLoaded, d.instances?.length, d.instance?.imageId ?? d.instances?.[0]?.imageId, d.instance?.url, Object.keys(d).join(" ")])
-      return { vp, segs, all }
-    })
+    }
     result.stored = (await qidoSeries()).slice(before)
     result.saved = { counts: counts(final.label), labels: Object.fromEntries(rows.segments.map(s => [s.index, s.label])) }
     await page.screenshot({ path: `${out}nv-D1-seg-edit.png` })
@@ -343,11 +337,17 @@ async function edit() {
   }
 }
 
+const savedThumb = (page, modality) =>
+  page
+    .getByTestId('study-browser-thumbnail-no-image')
+    .filter({ hasText: LABEL })
+    .filter({ has: page.getByTestId('series-modality-label').getByText(modality, { exact: true }) })
+
 // Reload in NiiVue: hydrate the saved series, read its drawing.
 async function reload(modality, ref) {
   const { browser, page } = await open('niivue-segmentation')
   try {
-    const thumb = page.getByTestId('study-browser-thumbnail-no-image').filter({ hasText: LABEL }).filter({ hasText: modality === 'SEG' ? 'SEG' : 'RT' })
+    const thumb = savedThumb(page, modality)
     if (!(await until(page, async () => (await thumb.count()) === 1, 120000, `nv reload ${modality}: saved thumbnail`))) return
     await page.waitForTimeout(2000)
     await thumb.dblclick()
@@ -394,7 +394,7 @@ function nvToCs(dims, affine, g) {
 async function cornerstone(ref) {
   const { browser, page } = await open('segmentation')
   try {
-    const thumb = page.getByTestId('study-browser-thumbnail-no-image').filter({ hasText: LABEL }).filter({ hasText: 'SEG' })
+    const thumb = savedThumb(page, 'SEG')
     if (!(await until(page, async () => (await thumb.count()) === 1, 120000, 'cs: saved SEG thumbnail'))) return
     await page.waitForTimeout(3000)
     await thumb.dblclick()
