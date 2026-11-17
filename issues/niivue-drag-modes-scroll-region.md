@@ -5,8 +5,9 @@ Repo: niivue/mono (core) · Rows: C13, C37
 - OHIF StackScroll left-drag scrolls slices; in NiiVue panes left-drag stays crosshair (wheel and arrow keys already work).
 - OHIF WindowLevelRegion sets W/L from a dragged rectangle; no NiiVue equivalent.
 
-**Proposal**
-Two drag modes: `slice` (vertical px -> slice steps, same stepping as the wheel) and `windowRegion` (rectangle -> min/max of the enclosed voxels -> window). nv-ohif maps StackScroll/WindowLevelRegion via `ohifToolToDragMode`. Core API change: needs sign-off.
+**Proposal** (revised 2026-11-17, Chris: add it to NiiVue's existing gestures)
+- Core: one new gesture, `DRAG_MODE.slice` — vertical drag steps slices with the wheel's stepping — assignable to `primaryDragMode` / `secondaryDragMode` like the others and listed in `examples/vox.gestures` (optional OHIF-style interaction). nv-ohif maps OHIF StackScroll to it in `ohifToolToDragMode`. Small core API addition (codegen).
+- WindowLevelRegion needs no core change: `DRAG_MODE.roiSelection` already reports the dragged box via `dragRelease` (`voxStart`/`voxEnd`); nv-ohif takes min/max of the enclosed voxels and sets the window.
 
 **Evidence**
 e2e/out/nv-D5-scroll.png; scorecard C13, C37; nv-ohif `ohif/m1m3` (keyboard scroll, #848).

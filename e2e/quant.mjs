@@ -17,6 +17,8 @@ const studies = require('../scripts/studies.json')
 const GPU = ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist']
 const D2_FRAMES = 9400
 const RANGE = [5, 20]
+const D2_TIMEPOINTS = 40
+const OUT = new URL('out/', import.meta.url).pathname
 const problems = []
 
 async function open(route, uid) {
@@ -161,6 +163,58 @@ const CS_HELPERS = () => {
       if (el) return el
     }
   }
+}
+
+// Centre of a scripted ROI (corners LPS, hottest/centre voxel 4 slices above start) in RAS mm.
+function roiCentre(roi) {
+  const [x, y] = roi.points.reduce((a, p) => [a[0] + p[0] / 4, a[1] + p[1] / 4], [0, 0])
+  return [-x, -y, roi.startCoordinate + (4 * (roi.endCoordinate - roi.startCoordinate)) / 9.5]
+}
+
+// D2-10 4D/Computed toggle: ptAxial's crosshair readout (3 significant digits)
+// on the paused frame, after the panel's SUM (default range 1..40: the voxel's
+// sum from niivueComputeVolume), and back after its 4D button.
+async function toggle(page) {
+  const pane = page.locator('[data-viewportid="ptAxial"]')
+  const panel = page.locator('[data-cy="niivue-dynamic-volume-panel"]')
+  const button4D = panel.locator('[data-cy="niivue-4d-dynamic"]')
+  const read = async () => Number((await pane.locator('[data-cy="niivue-crosshair-value"]').innerText()).replace(/^Value:\s*~?/, '').split(' ')[0])
+  const box = await pane.boundingBox()
+  const click = async () => {
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    await page.waitForTimeout(800)
+  }
+  await page.locator('[data-cy="NiivueCrosshair"]').click({ timeout: 10000 })
+  await click()
+  const out = { frame: await read() }
+  out.expectedSum = await page.evaluate(async () => {
+    const r = await window.commandsManager.runCommand('niivueComputeVolume', { operation: 'SUM', start: 1, end: 40, show: false })
+    const mm = window.__nv('ptAxial').getCrosshairPos()
+    const A = r.affine
+    const m = [0, 1, 2].map(i => [A[4 * i], A[4 * i + 1], A[4 * i + 2]])
+    const b = [0, 1, 2].map(i => mm[i] - A[4 * i + 3])
+    const det = M => M[0][0] * (M[1][1] * M[2][2] - M[1][2] * M[2][1]) - M[0][1] * (M[1][0] * M[2][2] - M[1][2] * M[2][0]) + M[0][2] * (M[1][0] * M[2][1] - M[1][1] * M[2][0])
+    const [i, j, k] = [0, 1, 2].map(c => Math.round(det(m.map((row, r) => row.map((e, q) => (q === c ? b[r] : e)))) / det(m)))
+    const [nx, ny] = r.dims
+    return r.data[i + j * nx + k * nx * ny]
+  })
+  await panel.locator('[data-cy="niivue-4d-compute"] button', { hasText: 'SUM' }).click({ timeout: 10000 })
+  await page.waitForTimeout(2000)
+  out.sumNoClick = await read()
+  await click()
+  out.sum = await read()
+  out.button4D = await button4D.isVisible()
+  await button4D.click({ timeout: 10000 })
+  await page.waitForTimeout(2000)
+  await click()
+  out.back = await read()
+  out.button4DAfter = await button4D.isVisible()
+  const shown = (v, ref) => Math.abs(v - ref) <= 0.006 * Math.abs(ref)
+  if (!shown(out.sum, out.expectedSum)) problems.push(`D2 toggle: SUM shows ${out.sum}, voxel sum ${out.expectedSum}`)
+  if (shown(out.sum, out.frame)) problems.push(`D2 toggle: SUM ${out.sum} indistinguishable from frame ${out.frame}`)
+  if (out.back !== out.frame) problems.push(`D2 toggle: 4D shows ${out.back}, frame was ${out.frame}`)
+  if (!out.button4D || out.button4DAfter) problems.push(`D2 toggle: 4D button visible ${out.button4D} on SUM, ${out.button4DAfter} after`)
+  return out
 }
 
 // D6-11 / D2-08: OHIF's Brush, Eraser (and Threshold) toolbar buttons stroked
@@ -341,10 +395,8 @@ async function d6() {
         res.nv.at(-1).csv = await downloaded(page, () => page.locator('[data-cy="exportTmtvCsvReport"]').click({ timeout: 10000 }), `nv D6 ${config.strategy} TMTV CSV`)
       }
       // D6-11 through the toolbar on ptAXIAL, across the hottest voxel; OHIF's default threshold-brush range.
-      const [x, y] = res.roi.points.reduce((a, p) => [a[0] + p[0] / 4, a[1] + p[1] / 4], [0, 0])
-      const hot = [-x, -y, res.roi.startCoordinate + (4 * (res.roi.endCoordinate - res.roi.startCoordinate)) / 9.5]
       await page.evaluate(() => window.commandsManager.runCommand('niivueSetThresholdRange', { range: [2.5, 50] }))
-      res.brush = await brush(page, 'ptAXIAL', hot, true).catch(e => problems.push(`ptAXIAL brush: ${e.message.split('\n')[0]}`))
+      res.brush = await brush(page, 'ptAXIAL', roiCentre(res.roi), true).catch(e => problems.push(`ptAXIAL brush: ${e.message.split('\n')[0]}`))
     }
     await browser.close()
   }
@@ -506,6 +558,50 @@ async function d2() {
         },
         { OPS, roi: res.roi }
       )
+      res.nv.toggle = await toggle(page).catch(e => problems.push(`D2 toggle: ${e.message.split('\n')[0]}`))
+      // Step 3 (D2-08/11): the label on every fusion pane, Brush/Eraser, the ROI panel's CSV buttons.
+      await page.evaluate(() => window.services.workflowStepsService.setActiveWorkflowStep('roiQuantification'))
+      await page.waitForTimeout(3000)
+      await until(page, () => nvLoaded(page), 120000, 'nv D2 step 3 panes')
+      await page.waitForTimeout(2000)
+      res.nv.labelPanes = await page.evaluate(() =>
+        Object.fromEntries(
+          [...document.querySelectorAll('[data-viewportid]')].map(e => {
+            const img = window.__nv(e.dataset.viewportid)?.drawingVolume?.img
+            return [e.dataset.viewportid, img ? img.reduce((n, v) => n + (v === 1), 0) : null]
+          })
+        )
+      )
+      const step3 = Object.keys(res.nv.labelPanes)
+      if (step3.sort().join() !== 'fusionAxial,fusionCoronal,fusionSagittal') problems.push(`D2 step 3 panes ${step3}`)
+      for (const [id, n] of Object.entries(res.nv.labelPanes)) if (!n) problems.push(`D2 step 3: ${id} shows no segment 1 label`)
+      await page.screenshot({ path: `${OUT}nv-D2-step3.png` })
+      await showPanel(page, 'roi-quantification', '[data-cy="niivue-roi-panel"]')
+      const roiPanel = page.locator('[data-cy="niivue-roi-panel"]')
+      res.nv.timeData = await downloaded(page, () => roiPanel.getByRole('button', { name: 'Time Data' }).click({ timeout: 10000 }), 'nv D2 Time Data CSV')
+      res.nv.roiStats = await downloaded(page, () => roiPanel.getByRole('button', { name: 'ROI Stats' }).click({ timeout: 10000 }), 'nv D2 ROI Stats CSV')
+      res.nv.labelGrid = await page.evaluate(async () => {
+        const lm = await window.commandsManager.runCommand('niivueGetLabelmap')
+        return lm && { dims: lm.dims, affine: lm.affine }
+      })
+      res.nv.brush = await brush(page, 'fusionAxial', roiCentre(res.roi), false).catch(e => problems.push(`fusionAxial brush: ${e.message.split('\n')[0]}`))
+      // Step 4 (D2-09): OHIF's chart pane with one series per segment = nv-ohif's TAC.
+      await page.evaluate(() => window.services.workflowStepsService.setActiveWorkflowStep('kineticAnalysis'))
+      await until(page, () => page.evaluate(() => !!document.querySelector('[data-viewportid="seriesChart"] svg path')), 60000, 'nv D2 step 4 chart')
+      await page.waitForTimeout(3000)
+      res.nv.chart = await page.evaluate(async () => {
+        const tac = await window.commandsManager.runCommand('niivueTimeActivity')
+        const ds = window.services.displaySetService.getActiveDisplaySets().filter(d => d.Modality === 'CHT').at(-1)
+        const pane = document.querySelector('[data-viewportid="seriesChart"]')
+        return {
+          panes: [...document.querySelectorAll('[data-viewportid]')].map(e => e.dataset.viewportid).sort(),
+          tac,
+          series: ds?.instance?.chartData?.series ?? [],
+          pathPoints: [...(pane?.querySelectorAll('path') ?? [])].map(p => (p.getAttribute('d') ?? '').split(/[ML]/).length - 1),
+          text: pane?.innerText ?? '',
+        }
+      })
+      await page.screenshot({ path: `${OUT}nv-D2-step4.png` })
     }
     await browser.close()
   }
@@ -553,6 +649,60 @@ async function d2() {
     out.tac.maxRelError = worst
     if (!(worst <= 0.01)) problems.push(`D2: TAC mean max error ${worst} > 1%`)
   }
+  // D2-11 CSVs: ROI Stats rows and Time Data voxels (matched by world position) vs cornerstone's.
+  const csStats = roiStatsRows(res.cs.roiStats?.text), nvStats = roiStatsRows(res.nv.roiStats?.text)
+  const rows = ['Mean', 'Standard Deviation', 'Min', 'Max']
+  out.roiStatsCsv = { names: [res.cs.roiStats?.name, res.nv.roiStats?.name] }
+  for (const r of rows) {
+    if (!csStats[r]?.length || !nvStats[r]?.length) {
+      problems.push(`D2 ROI Stats CSV: ${r} row missing (cs ${!!csStats[r]}, nv ${!!nvStats[r]})`)
+      continue
+    }
+    out.roiStatsCsv[r] = worstRow([nvStats[r]], [csStats[r]])
+    if (!(out.roiStatsCsv[r] <= 0.01)) problems.push(`D2 ROI Stats CSV: ${r} max error ${out.roiStatsCsv[r]} > 1%`)
+  }
+  const csTime = timeDataRows(res.cs.timeData?.text), nvTime = timeDataRows(res.nv.timeData?.text)
+  out.timeDataCsv = { names: [res.cs.timeData?.name, res.nv.timeData?.name], voxels: { cs: csTime.size, nv: nvTime.size } }
+  if (!csTime.size || !nvTime.size || !res.nv.labelGrid) problems.push(`D2 Time Data CSV: empty (cs ${csTime.size}, nv ${nvTime.size} voxels)`)
+  else {
+    const { dims, affine } = res.nv.labelGrid
+    const map = nvToCs(dims, affine, res.cs.grid)
+    const [NX, NY] = res.cs.grid.dimensions
+    const csByIndex = new Map([...csTime].map(([k, v]) => {
+      const [i, j, kk] = k.split('_').map(Number)
+      return [i + j * NX + kk * NX * NY, v]
+    }))
+    const got = [], ref = []
+    let unmatched = 0
+    for (const [k, v] of nvTime) {
+      const [x, y, z] = k.split('_').map(Number)
+      const r = csByIndex.get(map[x + y * dims[0] + z * dims[0] * dims[1]])
+      if (r) got.push(v), ref.push(r)
+      else unmatched++
+    }
+    out.timeDataCsv.unmatchedNv = unmatched
+    out.timeDataCsv.maxRelError = worstRow(got, ref)
+    if (unmatched || csTime.size !== nvTime.size) problems.push(`D2 Time Data CSV: voxels cs ${csTime.size} / nv ${nvTime.size}, ${unmatched} nv unmatched`)
+    if (!(out.timeDataCsv.maxRelError <= 0.01)) problems.push(`D2 Time Data CSV: max error ${out.timeDataCsv.maxRelError} > 1%`)
+  }
+  // D2-09 chart: one series per TAC curve, points (time, mean) exactly, each drawn as a 40-vertex path.
+  const ch = res.nv.chart
+  if (!ch) problems.push('D2 chart: step 4 not reached')
+  else {
+    const curves = ch.tac?.curves ?? []
+    out.chart = { panes: ch.panes, series: ch.series.map(s => ({ label: s.label, points: s.points.length })), pathPoints: ch.pathPoints }
+    if (ch.panes.join() !== 'fusionAxial,fusionCoronal,fusionSagittal,seriesChart') problems.push(`D2 step 4 panes ${ch.panes}`)
+    if (!curves.length || ch.series.length !== curves.length) problems.push(`D2 chart: ${ch.series.length} series for ${curves.length} curves`)
+    ch.series.forEach((s, k) => {
+      const c = curves[k]
+      if (!c || s.label !== c.label || s.points.some(([t, v], i) => t !== ch.tac.timePoints[i] || v !== c.mean[i]) || s.points.length !== c.mean.length)
+        problems.push(`D2 chart: series ${s.label} != TAC curve ${c?.label}`)
+      if (!ch.text.includes(s.label)) problems.push(`D2 chart: legend lacks ${s.label}`)
+    })
+    if (ch.pathPoints.filter(n => n >= D2_TIMEPOINTS).length < ch.series.length) problems.push(`D2 chart: drawn paths ${ch.pathPoints}, want ${ch.series.length} of >= ${D2_TIMEPOINTS} points`)
+  }
+  out.toggle = res.nv.toggle
+  out.brush = res.nv.brush
   return out
 }
 
