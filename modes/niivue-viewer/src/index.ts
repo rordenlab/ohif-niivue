@@ -121,6 +121,16 @@ function onModeEnter({ servicesManager, extensionManager, commandsManager }: wit
   measurementService.clearMeasurements();
   this._unsubscriptions = [];
 
+  // Toolbar evaluators create cornerstone's rendering engine even here, and
+  // its default pool holds 7 WebGL contexts of the ~16 a page may keep live;
+  // NiiVue panes need them (TMTV hangs 10). Cornerstone only draws SR/video here.
+  const { cornerstone } = extensionManager
+    .getModuleEntry('@ohif/extension-cornerstone.utilityModule.common')
+    .exports.getCornerstoneLibraries();
+  const config = cornerstone.getConfiguration();
+  this._cornerstoneContextCount = config.rendering.webGlContextCount;
+  cornerstone.setConfiguration({ ...config, rendering: { ...config.rendering, webGlContextCount: 1 } });
+
   // NiiVue mirrors the active primary tool of the 'default' tool group.
   this.initToolGroups?.({ extensionManager, toolGroupService, commandsManager, servicesManager });
 
@@ -143,6 +153,19 @@ function onModeEnter({ servicesManager, extensionManager, commandsManager }: wit
   );
 }
 
+// Basic exit destroys the rendering engine; the next one gets the default pool back.
+function onModeExit(ctx: withAppTypes) {
+  basicModeInstance.onModeExit.call(this, ctx);
+  const { cornerstone } = ctx.extensionManager
+    .getModuleEntry('@ohif/extension-cornerstone.utilityModule.common')
+    .exports.getCornerstoneLibraries();
+  const config = cornerstone.getConfiguration();
+  cornerstone.setConfiguration({
+    ...config,
+    rendering: { ...config.rendering, webGlContextCount: this._cornerstoneContextCount },
+  });
+}
+
 export const modeInstance = {
   ...basicModeInstance,
   id,
@@ -152,6 +175,7 @@ export const modeInstance = {
   extensions: extensionDependencies,
   sopClassHandlers,
   onModeEnter,
+  onModeExit,
   toolbarButtons: [
     { $reference: 'cornerstone.toolbarButtons' },
     { $reference: 'niivue.toolbarButtons' },

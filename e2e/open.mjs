@@ -18,6 +18,25 @@ const requests = { frames: 0, instances: 0 }
 const instanceUrl = u => /\/instances\/[\d.]+$/.test(u)
 // Hide OHIF's onboarding tour (the banner is off in config/niivue4ohif.js).
 await page.addInitScript(() => localStorage.setItem('shownTours', JSON.stringify(['basicViewerTour'])))
+// WebGL contexts made and lost: browsers cap live contexts per page (~16) and
+// drop the oldest past it, which shows only as a blank pane. Only on-page
+// canvases count as lost: capability probes drop theirs on purpose.
+await page.addInitScript(() => {
+  const gl = (window.__gl = { created: 0, lost: 0 })
+  for (const C of [HTMLCanvasElement, OffscreenCanvas]) {
+    const get = C.prototype.getContext
+    C.prototype.getContext = function (type, ...rest) {
+      const known = this.__glType
+      const ctx = get.call(this, type, ...rest)
+      if (ctx && /webgl/.test(type) && !known) {
+        this.__glType = type
+        gl.created++
+        this.addEventListener?.('webglcontextlost', () => this.isConnected && gl.lost++)
+      }
+      return ctx
+    }
+  }
+})
 page.on('request', r => {
   const u = r.url()
   if (u.includes('/frames/')) requests.frames++
@@ -71,7 +90,9 @@ for (const frame of page.frames()) {
 if (await page.getByText('Error (404)').count()) problems.push('not loaded: OHIF 404 page')
 if (!(await page.locator('canvas').count())) problems.push('not loaded: no canvas')
 if (!requests.frames) problems.push('not loaded: no pixel frames fetched')
+const gl = await page.evaluate(() => window.__gl)
+if (gl.lost) problems.push(`webgl: ${gl.lost} of ${gl.created} contexts lost`)
 await page.screenshot({ path: `${out}.png` })
-console.log(JSON.stringify({ name, path, problems, requests }))
+console.log(JSON.stringify({ name, path, problems, requests, gl }))
 await browser.close()
 process.exitCode = problems.length ? 1 : 0

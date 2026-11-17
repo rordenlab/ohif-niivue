@@ -1,9 +1,26 @@
-// Declared-gap stub: the generic NiiVue viewer under this demo's route until
-// its milestone (D6 TMTV (M6)) gives it the demo's own layout and tools.
+// OHIF's TMTV display on NiiVue panes: its own hanging protocol (4 stages,
+// fusion, inverted PT, MIP) and tool groups, over the NiiVue viewer's layout.
+import { classes } from '@ohif/core'
+import { initToolGroups as tmtvToolGroups } from '@ohif/mode-tmtv'
 import viewer, { modeInstance } from '@ohif/mode-niivue-viewer'
 
 const id = '@ohif/mode-niivue-tmtv'
 const routeName = 'niivue-tmtv'
+
+// As OHIF's TMTV mode: the PT window is WW 5 / WC 2.5 only when SUV scaling exists.
+function onModeEnter(ctx) {
+  modeInstance.onModeEnter.call(this, ctx)
+  ctx.servicesManager.services.hangingProtocolService.addCustomAttribute(
+    'getPTVOIRange',
+    'get PT VOI based on corrected or not',
+    displaySets => {
+      const pt = displaySets.find(ds => ds.Modality === 'PT')
+      const imageId = pt?.images?.[0]?.imageId
+      if (imageId && classes.MetadataProvider.get('scalingModule', imageId)?.suvbw)
+        return { windowWidth: 5, windowCenter: 2.5 }
+    }
+  )
+}
 
 export default {
   ...viewer,
@@ -13,7 +30,20 @@ export default {
     id,
     routeName,
     displayName: 'NiiVue TMTV (preview)',
-    routes: modeInstance.routes.map(route => ({ ...route, path: routeName })),
+    // TMTV opens with the series list closed, as OHIF's (the 3x4 grid needs the width).
+    routes: modeInstance.routes.map(route => ({
+      ...route,
+      path: routeName,
+      layoutInstance: {
+        ...route.layoutInstance,
+        props: { ...route.layoutInstance.props, leftPanelClosed: true },
+      },
+    })),
+    extensions: { ...modeInstance.extensions, '@ohif/extension-tmtv': '^3.0.0' },
+    hangingProtocol: '@ohif/extension-tmtv.hangingProtocolModule.ptCT',
+    // ctToolGroup, ptToolGroup, fusionToolGroup, mipToolGroup the protocol names.
+    initToolGroups: tmtvToolGroups,
+    onModeEnter,
     // Offered only where the OHIF demo mode is: PT and CT together, as OHIF's TMTV mode (modeModalities [['PT', 'CT']]).
     isValidMode: ({ modalities, study }) => {
       const list = modalities.split('\\')
