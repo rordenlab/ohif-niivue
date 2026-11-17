@@ -58,7 +58,7 @@ async function downloaded(page, act, what) {
     const dl = await d
     return { name: dl.suggestedFilename(), text: readFileSync(await dl.path(), 'utf8') }
   } catch (e) {
-    problems.push(`${what}: no download (${e.message.split('\n').slice(0, 3).join(' ')})`)
+    problems.push(`${what}: no download (${e.message.replace(/\u001b\[\d+m/g, '').split('\n').slice(0, 12).join(' ')})`)
   }
 }
 // Opens side panel tab `name` unless `sel` is already visible (OHIF's tab buttons).
@@ -241,14 +241,20 @@ async function brush(page, id, mm, threshold) {
     // The list item (the primary button repeats the active tool's data-cy); the list may still be open.
     const listed = await page.locator(['NvRectangleROIStartEndThreshold', 'NvBrush', 'NvEraser', 'NvThreshold'].map(t => `[data-cy="${t}"]:visible`).join()).count()
     if (listed < 4) await page.locator('[data-cy="NvSegmentationTools-split-button-secondary"]').click({ timeout: 10000 })
-    await page.locator(`[data-cy="${tool}"]`).last().click({ timeout: 10000 })
+    const t1 = Date.now()
+    await page.locator(`[data-cy="${tool}"]`).last().click({ timeout: 120000 })
+    out.clickMs[tool] = Date.now() - t1
     await page.mouse.move(x - 15, y)
     await page.mouse.down()
     await page.mouse.move(x + 15, y, { steps: 10 })
     await page.mouse.up()
+    // Main-thread time the stroke costs (label pull + stats): the page answers once it is done.
+    const t0 = Date.now()
+    await page.evaluate(() => new Promise(r => requestAnimationFrame(r)))
+    out.busyMs[tool] = Date.now() - t0
     await page.waitForTimeout(1500)
   }
-  const out = {}
+  const out = { busyMs: {}, clickMs: {} }
   const where = `${id} brush`
   const v = await page.evaluate(() => window.commandsManager.runCommand('niivueAddSegment', {}))
   await stroke('NvBrush')
@@ -402,7 +408,7 @@ async function d6() {
       }
       // D6-11 through the toolbar on ptAXIAL, across the hottest voxel; OHIF's default threshold-brush range.
       await page.evaluate(() => window.commandsManager.runCommand('niivueSetThresholdRange', { range: [2.5, 50] }))
-      res.brush = await brush(page, 'ptAXIAL', roiCentre(res.roi), true).catch(e => problems.push(`ptAXIAL brush: ${e.message.split('\n').slice(0, 3).join(' ')}`))
+      res.brush = await brush(page, 'ptAXIAL', roiCentre(res.roi), true).catch(e => problems.push(`ptAXIAL brush: ${e.message.replace(/\u001b\[\d+m/g, '').split('\n').slice(0, 12).join(' ')}`))
     }
     await browser.close()
   }
@@ -564,7 +570,7 @@ async function d2() {
         },
         { OPS, roi: res.roi }
       )
-      res.nv.toggle = await toggle(page).catch(e => problems.push(`D2 toggle: ${e.message.split('\n').slice(0, 3).join(' ')}`))
+      res.nv.toggle = await toggle(page).catch(e => problems.push(`D2 toggle: ${e.message.replace(/\u001b\[\d+m/g, '').split('\n').slice(0, 12).join(' ')}`))
       // Step 3 (D2-08/11): the label on every fusion pane, Brush/Eraser, the ROI panel's CSV buttons.
       await page.evaluate(() => window.services.workflowStepsService.setActiveWorkflowStep('roiQuantification'))
       await page.waitForTimeout(3000)
@@ -591,7 +597,7 @@ async function d2() {
         return lm && { dims: lm.dims, affine: lm.affine }
       })
       res.nv.labelPanesLater = await page.evaluate(ids => Object.fromEntries(ids.map(id => [id, window.__nv(id)?.drawingVolume?.img?.reduce((n, v) => n + (v === 1), 0) ?? null])), step3)
-      res.nv.brush = await brush(page, 'fusionAxial', roiCentre(res.roi), false).catch(e => problems.push(`fusionAxial brush: ${e.message.split('\n').slice(0, 3).join(' ')}`))
+      res.nv.brush = await brush(page, 'fusionAxial', roiCentre(res.roi), false).catch(async e => (await page.screenshot({ path: `${OUT}nv-D2-brush-fail.png` }), 0) || problems.push(`fusionAxial brush: ${e.message.replace(/\u001b\[\d+m/g, '').split('\n').slice(0, 12).join(' ')}`))
       // Step 4 (D2-09): OHIF's chart pane with one series per segment = nv-ohif's TAC.
       await page.evaluate(() => window.services.workflowStepsService.setActiveWorkflowStep('kineticAnalysis'))
       // The chart pane (LineChartViewport) carries no data-viewportid: the svg outside every pane.

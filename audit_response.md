@@ -416,3 +416,16 @@ Each regression red with only its fix removed, then restored. nv-ohif 445 pass (
 Gate at b10bb54f (M11 + gate fixes; Chris cleared 2026-11-17), first rig setup from nv-ohif's README pluginConfig: consumer check ok (5 routes from the tarball, strict tsc on mode declarations); `batch.sh` 119 s all ok (baseline 16/16, tmtv, petsuv, quant parity); `dynamic.mjs` NiiVue checks pass (2 recorded cs-side issues); NiiVue OHIF specs 34/50 in 246 s (best so far; JumpToMeasurementMPR and the MeasurementPanel jump pass; 16 failures = triaged list). Rig `modes/` removed: patch-viewers now requires nv-ohif's pluginConfig (setup verified).
 
 Round 25 re-audit (M11 corrections + gate fixes): one P2 — the committed M11 regression tests imported nonexistent sibling files — already fixed by b7e3f864 (imports from ./modes/, approved by Chris; 445 pass). M11 corrections and gate fixes verified (labelmap readiness wait matches cornerstone's async conversion; TAC zero handling exact, no tolerance loosened).
+
+# Round 26 — Magnify (ba99c26d)
+
+Review: /tmp/mag-audit.md (`ohif/magnify` ba99c26d, nv-ohif Magnify/AdvancedMagnify). Fixes in `ohif/magnify` 7c075425 (worktree `~/src/mono-ohif-mag`); not merged into integration.
+
+| # | Finding | Decision | Resolution |
+|---|---|---|---|
+| 1 | P2 toolbar disables both magnifiers on NiiVue panes | **Fixed** | Magnify/AdvancedMagnify in `NIIVUE_SUPPORTED_TOOLS` (slides still excluded); `toggleActiveDisabledToolbar` is a tool command in the evaluator, and a NIIVUE shadow forwards it to CORNERSTONE with the pane's `toolGroupId` (host resolves the group from the Cornerstone element, which a NiiVue pane lacks). Regressions: host button shapes added to `toolbar.test.ts` evaluator cases (+ Magnify on the slide list); `standardCommands.test.ts` "toggleActiveDisabledToolbar targets a NiiVue pane's tool group". |
+| 2 | P2 magnifier drags also rotate the camera | **Fixed** | Capture-phase canvas listeners `stopImmediatePropagation` the left-button down/move/up for both lenses (after `lens.attach`, so AdvancedMagnify still follows); other buttons pass. `DRAG_MODE.none` mapping removed: core reads `primaryDragMode` only for button 0 and the wheel's pan check. Regression `magnify.test.ts` "<tool> claims the left-button drag from core, not other buttons", with a bubble-phase stand-in for core's handlers (`initInteraction` is not exported). |
+| 3 | P2 teardown leaks lens GPU resources | **Fixed** | `lens.destroy()` after unregister. Regression `magnify.test.ts` "switching tools destroys the lens" (spy). |
+
+Each regression red with only its fix removed, then restored. nv-ohif 449 pass (445 + 4; also --randomize), tsc clean, biome clean (pre-existing warning/info only). No repack/browser run.
+Round 26 check (main session): the auditor's real-handler probe /tmp/magnify-pointer-audit.test.ts (real initInteraction, 2D and 3D tiles) passes at 7c075425 (2/2; it failed at ba99c26d), covering the gap that the committed regression uses a stand-in for core's listener.
