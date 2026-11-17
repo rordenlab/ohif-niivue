@@ -114,6 +114,18 @@ const CS_HELPERS = () => {
     t.annotation.selection.setAnnotationSelected(annotation.annotationUID, true)
     return annotation.annotationUID
   }
+  // OHIF creates a PT labelmap as a stack and converts it to a volume once its
+  // representation lands on a volume viewport (SegmentationService
+  // handleVolumeViewport), after the create command resolves; the panel's Run
+  // button comes later. The threshold commands read that volumeId.
+  window.__labelmapVolume = async segmentationId => {
+    const { cornerstoneTools: t } = window.__cs()
+    const t0 = Date.now()
+    while (!t.segmentation.state.getSegmentation(segmentationId)?.representationData?.Labelmap?.volumeId) {
+      if (Date.now() - t0 > 60000) throw new Error(`labelmap ${segmentationId} has no volume after 60 s`)
+      await new Promise(r => setTimeout(r, 250))
+    }
+  }
   window.__grid = v => ({ dimensions: [...v.dimensions], origin: [...v.origin], spacing: [...v.spacing], direction: [...v.direction] })
   window.__element = () => {
     const svc = window.services.cornerstoneViewportService
@@ -173,6 +185,7 @@ async function d6() {
               t.annotation.state.removeAllAnnotations()
               for (const s of svc.getSegmentations()) svc.remove(s.segmentationId)
               const segmentationId = await cm.runCommand('createNewLabelmapFromPT', { label: 'Segmentation 1' })
+              await window.__labelmapVolume(segmentationId)
               const m = window.services.hangingProtocolService.getMatchDetails().displaySetMatchDetails.get('ptDisplaySet')
               const ds = window.services.displaySetService.getDisplaySetByUID(m.displaySetInstanceUID)
               const v = cs.cache.getVolumeContainingImageId(ds.imageIds[0]).volume
@@ -295,6 +308,7 @@ async function d2() {
           const cm = window.commandsManager
           const svc = window.services.segmentationService
           const segmentationId = await cm.runCommand('createNewLabelMapForDynamicVolume', { label: 'Segmentation 1' })
+          await window.__labelmapVolume(segmentationId)
           const dv = cs.cache.getVolumes().find(v => v.isDynamicVolume?.())
           window.__addRoi(roi, dv, window.__element())
           await cm.runCommand('thresholdSegmentationByRectangleROITool', { segmentationId, config, segmentIndex: 1 })
@@ -380,7 +394,8 @@ async function d2() {
   if (!a?.length || !b?.length) problems.push('D2: TAC missing (cs ROI Stats Mean row or nv curve)')
   else {
     if (a.length !== b.length) problems.push(`D2: TAC frames cs ${a.length} vs nv ${b.length}`)
-    const worst = Math.max(...a.map((v, t) => Math.abs((b[t] ?? Number.NaN) - v) / Math.abs(v)))
+    // Pre-injection frames are 0 on both: an exact match, not 0/0.
+    const worst = Math.max(...a.map((v, t) => (b[t] === v ? 0 : Math.abs((b[t] ?? Number.NaN) - v) / Math.abs(v))))
     out.tac.maxRelError = worst
     if (!(worst <= 0.01)) problems.push(`D2: TAC mean max error ${worst} > 1%`)
   }
