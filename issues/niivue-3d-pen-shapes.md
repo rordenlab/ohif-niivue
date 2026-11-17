@@ -8,7 +8,7 @@ Repo: niivue/mono (core) · Rows: D1-15, D1-16, D1-17, D2-08, D6-11
 **Proposal**
 - Pen option for a 3D ball (radius in mm, voxel spacing aware), sharing the 2D pen's lock/threshold constraints.
 - Shape fills (circle, rectangle, sphere) as drawing primitives taking mm geometry.
-Core API change: needs sign-off; pen stroke is a hot loop, benchmark before/after.
+Core API change: **approved by Chris 2026-11-17** (in progress: core PR off main + nv-ohif wiring); pen stroke is a hot loop, benchmark before/after.
 
 **Evidence**
 scorecard D1-15..17, D2-08, D6-11; mono-ohif `ohif/m8` 5c516c95..831ebc53.

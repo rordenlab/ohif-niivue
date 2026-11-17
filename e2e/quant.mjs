@@ -376,6 +376,34 @@ async function d6() {
   return { roi: res.roi && { ...res.roi, grid: undefined }, results: summary, brush: res.brush }
 }
 
+// OHIF's ROI Stats CSV: Mean / Standard Deviation / Min / Max -> per-frame numbers.
+const roiStatsRows = (text = '') =>
+  Object.fromEntries(
+    text
+      .split('\n')
+      .filter(l => /^(Mean|Standard Deviation|Min|Max),/.test(l))
+      .map(l => [l.split(',')[0], l.split(',').slice(2).map(Number)])
+  )
+// OHIF's Time Data CSV: voxel id (i_j_k) -> per-frame numbers.
+const timeDataRows = (text = '') =>
+  new Map(
+    text
+      .split('\n')
+      .filter(l => /^\d+_\d+_\d+,/.test(l))
+      .map(l => [l.split(',')[0], l.split(',').slice(2).map(Number)])
+  )
+// Worst per-value error of `got` vs `ref` rows (zero rule scaled by the largest |ref|).
+function worstRow(got, ref) {
+  let scale = 0
+  for (const r of ref) for (const v of r) scale = Math.max(scale, Math.abs(v))
+  let worst = 0
+  got.forEach((r, k) => {
+    if (r.length !== ref[k].length) worst = Infinity
+    r.forEach((v, t) => (worst = Math.max(worst, relErr(v, ref[k][t], scale))))
+  })
+  return worst
+}
+
 // PT units a route reports: cornerstone's dynamic volume scaling; NiiVue's
 // rule (nv-ohif suv.ts: BQML, ATTN+DECY corrected -> SUVbw).
 async function d2() {
@@ -426,7 +454,6 @@ async function d2() {
         return { points, startCoordinate: z0, endCoordinate: z0 + 9.5 * sz }
       })
       const config = { strategy: 'range', ptLower: -1e30, ptUpper: 1e30, ctLower: -1e30, ctUpper: 1e30 }
-      const download = page.waitForEvent('download', { timeout: 120000 })
       res.cs.tac = await page.evaluate(
         async ({ roi, config }) => {
           const { cornerstone: cs } = window.__cs()
@@ -437,14 +464,16 @@ async function d2() {
           const dv = cs.cache.getVolumes().find(v => v.isDynamicVolume?.())
           window.__addRoi(roi, dv, window.__element())
           await cm.runCommand('thresholdSegmentationByRectangleROITool', { segmentationId, config, segmentIndex: 1 })
-          await cm.runCommand('exportTimeReportCSV', { segmentations: svc.getSegmentations(), summaryStats: true, options: { filename: 'ROIStats.csv' } })
           return { segmentationId }
         },
         { roi: res.roi, config }
       )
-      const csv = readFileSync(await (await download).path(), 'utf8')
-      const mean = csv.split('\n').find(l => l.startsWith('Mean,'))
-      res.cs.tac.mean = mean ? mean.split(',').slice(2).map(Number) : null
+      // DynamicExport's two buttons.
+      const exportCsv = summaryStats => () =>
+        page.evaluate(summaryStats => window.commandsManager.runCommand('exportTimeReportCSV', { segmentations: window.services.segmentationService.getSegmentations(), summaryStats }), summaryStats)
+      res.cs.roiStats = await downloaded(page, exportCsv(true), 'cs D2 ROI Stats CSV')
+      res.cs.timeData = await downloaded(page, exportCsv(false), 'cs D2 Time Data CSV')
+      res.cs.tac.mean = roiStatsRows(res.cs.roiStats?.text).Mean ?? null
     }
     await browser.close()
   }
