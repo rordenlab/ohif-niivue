@@ -412,3 +412,5 @@ Review: /tmp/m11-audit.md (`ohif/m11` 6b83ae47, the five NiiVue modes in nv-ohif
 | 5 | No browser entry/navigation, real-study workflow, or other OHIF releases; deep-import fragility (preclinical-4d `src/`) | **Defer** to the M11 gate (Chris sign-off) | Deep imports already documented; not reopened. |
 
 Each regression red with only its fix removed, then restored. nv-ohif 445 pass (443 + 2; also --randomize), tsc clean, biome clean (pre-existing warning/info only); consumer check ok (5 routes, mode d.ts clean). No repack/browser run.
+
+Gate at b10bb54f (M11 + gate fixes; Chris cleared 2026-11-17), first rig setup from nv-ohif's README pluginConfig: consumer check ok (5 routes from the tarball, strict tsc on mode declarations); `batch.sh` 119 s all ok (baseline 16/16, tmtv, petsuv, quant parity); `dynamic.mjs` NiiVue checks pass (2 recorded cs-side issues); NiiVue OHIF specs 34/50 in 246 s (best so far; JumpToMeasurementMPR and the MeasurementPanel jump pass; 16 failures = triaged list). Rig `modes/` removed: patch-viewers now requires nv-ohif's pluginConfig (setup verified).

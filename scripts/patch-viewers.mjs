@@ -36,24 +36,14 @@ if (!ws.includes('cbor-extract')) ws = ws.replace('allowBuilds:\n', 'allowBuilds
 writeFileSync(wsPath, ws)
 
 // nv-ohif's documented pluginConfig (its README), merged into OHIF's pinned one.
-// An nv-ohif packed before M11 has none: wire the rig's own modes/ instead.
-let nvpc = nvPluginConfig(tgzPath('@niivue/nv-ohif'))
-if (nvpc) {
-  for (const d of readdirSync(vw + 'modes')) if (d.startsWith('niivue-')) rmSync(vw + 'modes/' + d, { recursive: true })
-  // Nothing in the workspace depends on nv-ohif now: the app root installs it (README).
-  const rootPkg = JSON.parse(pinned('package.json'))
-  for (const p of ['@niivue/nv-ohif', '@niivue/niivue']) rootPkg.dependencies[p] = 'file:' + tgzPath(p)
-  writeFileSync(vw + 'package.json', JSON.stringify(rootPkg, null, 2) + '\n')
-  patched.add('package.json')
-} else {
-  const modes = readdirSync(rig + 'modes')
-  for (const m of modes) cpSync(`${rig}modes/${m}`, `${vw}modes/${m}`, { recursive: true, filter: p => !/\/(node_modules|dist)(\/|$)/.test(p.slice(rig.length)) })
-  nvpc = {
-    extensions: [{ packageName: '@niivue/nv-ohif', default: false }],
-    modes: modes.map(m => ({ packageName: JSON.parse(readFileSync(`${rig}modes/${m}/package.json`, 'utf8')).name })),
-  }
-  writeFileSync(vw + 'package.json', pinned('package.json'))
-}
+const nvpc = nvPluginConfig(tgzPath('@niivue/nv-ohif'))
+if (!nvpc) throw new Error('nv-ohif README has no "Enable the NiiVue modes" pluginConfig (pack nv-ohif >= M11)')
+for (const d of readdirSync(vw + 'modes')) if (d.startsWith('niivue-')) rmSync(vw + 'modes/' + d, { recursive: true })
+// Nothing in the workspace depends on nv-ohif now: the app root installs it (README).
+const rootPkg = JSON.parse(pinned('package.json'))
+for (const p of ['@niivue/nv-ohif', '@niivue/niivue']) rootPkg.dependencies[p] = 'file:' + tgzPath(p)
+writeFileSync(vw + 'package.json', JSON.stringify(rootPkg, null, 2) + '\n')
+patched.add('package.json')
 const pcFile = 'platform/app/pluginConfig.json'
 const pc = JSON.parse(pinned(pcFile))
 // After cornerstone: nv-ohif's command contexts must register later (see nv-ohif README).
