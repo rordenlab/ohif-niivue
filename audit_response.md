@@ -323,3 +323,13 @@ R15: signed off (round-19 corrections verified). Review: external audit_temp.md 
 | 4 | PT windowing excludes fusion's PT layer; CT reaches fusion's CT | **Keep** | Matches OHIF's default4D protocol (parity). |
 
 Refactor review applied in the same commit: frames4D reads the image once (frames are views into one buffer), Cine types shared, `paneFrames` returns its source, exact `slabThickness === 'fullVolume'`, no defensive `hydratedOrder.delete`; pruned the rAF-scheduling `joinFrames` test, `isMip` test moved to hangingOptions. Not applied: outputStack queue simplification (R15 code, signed off), dynamicPanel Stepper (cornerstone UI parity). nv-ohif 397 pass, tsc/biome clean. No repack/browser run (break-fast); the gate is pending Chris's sign-off.
+
+# Round 21 — bundle re-audit 3fe219fc (2026-11-17)
+
+Round-20 corrections verified by the reviewer (physical camera sync in all three orientations; paused late-pane frame controls).
+
+| # | Finding | Decision | Resolution |
+|---|---|---|---|
+| 1 | P2 removing and reloading SEG A leaves B shown: A keeps its old hydration order (same for RTSTRUCT) | **Fixed** (nv-ohif `ohif/seg-rehydrate`, merged into integration) | My round-20 refactor cut wrongly called `hydratedOrder.delete` defensive; restored it with a why-comment (removal un-hydrates the same display-set object). Regression `baseOnly_reloadedSegIsNewest` (A, then B, remove A, reload A -> A); red with the delete removed. nv-ohif 398 pass, tsc/biome clean. |
+
+Native-measurement loss on pane teardown stays deferred. Browser gate pending Chris's sign-off.
