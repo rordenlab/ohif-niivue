@@ -36,7 +36,15 @@ export default {
       path: routeName,
       layoutInstance: {
         ...route.layoutInstance,
-        props: { ...route.layoutInstance.props, leftPanelClosed: true },
+        props: {
+          ...route.layoutInstance.props,
+          leftPanelClosed: true,
+          // OHIF's patient/dose editor; nv-ohif reloads PT panes on its invalidation.
+          rightPanels: [
+            ...route.layoutInstance.props.rightPanels,
+            '@ohif/extension-tmtv.panelModule.petSUV',
+          ],
+        },
       },
     })),
     extensions: { ...modeInstance.extensions, '@ohif/extension-tmtv': '^3.0.0' },
