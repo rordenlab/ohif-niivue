@@ -1,7 +1,7 @@
 // Consumer installation test (M11): pack nv-ohif, install the tarball into a temp
 // app beside the viewers/ OHIF packages, generate OHIF's plugin imports from the
 // pluginConfig nv-ohif's README documents, load every mode as appInit does and
-// list its routes. Exit 1 on any missing mode/route. Run with bun (OHIF modes are TSX).
+// list its routes; tsc the packed mode declarations. Exit 1 on any missing mode/route or TS error. Run with bun (OHIF modes are TSX).
 //   MONO=~/src/mono-ohif-m11 bun scripts/consumer-check.mjs
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
@@ -23,6 +23,11 @@ run('tar', ['-xzf', tgz, '-C', pkgDir, '--strip-components=1'])
 const pkg = JSON.parse(readFileSync(`${pkgDir}/package.json`, 'utf8'))
 if (JSON.stringify([pkg.dependencies, pkg.peerDependencies]).includes('workspace:')) throw new Error('packed package.json keeps a workspace: range')
 symlinkSync(`${rig}viewers/node_modules/@ohif`, `${app}/node_modules/@ohif`)
+// Packed mode declarations under a strict consumer, no skipLibCheck ('.' needs niivue's types).
+const modePaths = Object.keys(pkg.exports).filter(k => k.startsWith('./modes/'))
+writeFileSync(`${app}/typecheck.ts`, modePaths.map((p, i) => `import m${i} from '@niivue/nv-ohif${p.slice(1)}'\n`).join('') + `void [${modePaths.map((_, i) => `m${i}`)}]\n`)
+writeFileSync(`${app}/tsconfig.json`, JSON.stringify({ compilerOptions: { noEmit: true, strict: true, module: 'Preserve', moduleResolution: 'bundler', target: 'ESNext', types: [] }, include: ['typecheck.ts'] }))
+try { execFileSync('bun', [`${mono}/node_modules/typescript/bin/tsc`, '-p', `${app}/tsconfig.json`], { stdio: 'inherit' }) } catch { console.log('FAIL: packed mode declarations'); process.exit(1) }
 
 // OHIF's pinned pluginConfig + nv-ohif's documented block, through OHIF's own generator.
 const nvpc = nvPluginConfig(tgz)

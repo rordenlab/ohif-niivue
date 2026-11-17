@@ -398,3 +398,17 @@ Round 24 re-audit (38ab2ed6): no actionable findings; the M8 P1 and both M9/M10 
 Gate fixes (after 38ab2ed6; `ohif/gate-fixes` ad4a7faf + cbcba300, integration 8e7f7ede):
 - MeasurementPanel jump regression: caused by 697879d6 (#814 review fix, arrived with the origin/main merge), which counts only the shown output; D3's 2-image scout is split into two single-slice outputs, so the overlay read "I:2 (1/1)". `stackPosition` now counts a split series over its display set (1/2, 2/2) as cornerstone and jumpToImage do, and recounts once the split registers. Note for Chris: this reverses 697879d6 for split series only; probeIndex still counts per output. Extended the 697879d6 test. Spec: the jump test passes (MeasurementPanel 7/9; the 2 undo-after-delete-all tests fail as before, SVG-only).
 - quant.mjs: waits for the labelmap volumeId (OHIF converts after the create command returns); exact zero TAC frames count as 0 error. First full parity run, no misses: D6 roi_stat TMTV 0.86229/0.86220, TLG 30.788/30.785, 12/12 voxels (Dice 1); range TMTV 29.893/29.890, TLG 155.755/155.740, 416/416 (Dice 1); D2 SUM/AVERAGE 5.2e-7, SUBTRACT 4.4e-6, TAC 2.6e-8 max rel error (SUV both).
+
+# Round 25 — M11 audit (6b83ae47)
+
+Review: /tmp/m11-audit.md (`ohif/m11` 6b83ae47, the five NiiVue modes in nv-ohif). Fixes in `ohif/m11` d0ab408c; not merged into integration.
+
+| # | Finding | Decision | Resolution |
+|---|---|---|---|
+| 1 | P2 segmentation mode inherits basic's `panelSegmentation.disableEditing=true`, hiding Add Segmentation / Add Segment | **Fixed** | Mode sets its own `modeCustomizations: { 'panelSegmentation.disableEditing': false }` (explicit; the host seg block is only registered when OHIF's segmentation mode is loaded). Regression in `src/modes.test.js` (outside the `src/modes/*.js` d.ts glob). Auditor's real-host probe (flipped to expect the fix, Mode.tsx resolution): passes. |
+| 2 | P2 TMTV's inherited cornerstone buttons (Length, Zoom, Pan, WindowLevel, MoreTools) target the basic tool groups | **Fixed** | After the base enter, every registered `setToolActiveToolbar` button is re-registered (cloned) on CT/PT/fusion, as OHIF's TMTV buttons; `withToolGroups` also replaces dynamic's inline ROI retargeting. Regression in `modes.test.js`; auditor's real-host probe passes (Length -> ct/pt/fusion). |
+| 3 | P2 packed `modes/viewer.d.ts` exports an undeclared `initToolGroups` (TS2304) | **Fixed** | Dropped the unused host re-export. `scripts/consumer-check.mjs` now runs strict `tsc` (no skipLibCheck) on every packed `./modes/*` export: red before (TS2304), green after. |
+| 4 | Discarded async chart-stage race; harness `loadDynamicConfig` bootstrap error; Nx agent-config warning | **Noted** | Not defects: the in-memory 4D frame source returns resolved promises, so the interleaving was not demonstrated; the harness does not boot the app; config not regenerated. |
+| 5 | No browser entry/navigation, real-study workflow, or other OHIF releases; deep-import fragility (preclinical-4d `src/`) | **Defer** to the M11 gate (Chris sign-off) | Deep imports already documented; not reopened. |
+
+Each regression red with only its fix removed, then restored. nv-ohif 445 pass (443 + 2; also --randomize), tsc clean, biome clean (pre-existing warning/info only); consumer check ok (5 routes, mode d.ts clean). No repack/browser run.
