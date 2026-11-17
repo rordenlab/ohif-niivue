@@ -481,7 +481,7 @@ async function hydrate(route, description) {
 async function drawAndSave(description, button) {
   const page = await open('niivue-viewer')
   const stored = []
-  page.on('console', m => m.type() === 'error' && console.error('console', m.text().slice(0, 300)))
+  page.on('console', m => m.type() === 'error' && !/status of 403/.test(m.text()) && console.error('console', m.text().slice(0, 300)))
   page.on('pageerror', e => console.error('pageerror', e.message.slice(0, 300)))
   page.on('response', async r => {
     if (r.request().method() === 'POST' && /\/studies(\/[^/]+)?$/.test(r.url()))
