@@ -9,7 +9,8 @@ import { join } from 'node:path'
 import { DATA } from './store.mjs'
 
 const dcmjs = createRequire(new URL('../viewers/', import.meta.url))('dcmjs')
-const DIR = join(DATA, 'stow')
+// NIIVUE4OHIF_STOW: another stow dir (e2e/seg.mjs keeps its saves out of the shared store).
+const DIR = process.env.NIIVUE4OHIF_STOW ?? join(DATA, 'stow')
 const INDEX = join(DIR, 'index.jsonl')
 const tag = (r, t) => r.meta[t]?.Value?.[0]
 

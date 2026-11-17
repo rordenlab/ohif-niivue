@@ -2,7 +2,9 @@
 // Per route: load time, peak JS heap and peak browser RSS (D2-12); workflow
 // steps 1-2 hang the same panes (viewport id + grid cell), every NiiVue pane
 // loads in its protocol orientation (D2-03/04); W/L dragged in ctAxial reaches
-// fusionAxial, not ptAxial (D2-06). NiiVue only: cine auto-plays near 24 fps,
+// fusionAxial, not ptAxial; Pan + Zoom in ctAxial reach ptAxial and fusionAxial
+// as the same physical window (world centre, mm per px), sagittal/coronal panes
+// unchanged (D2-06 camera, NiiVue only). NiiVue only: cine auto-plays near 24 fps,
 // PT panes step together, the panel's fps/pause/frame controls work (D2-01/02).
 // Exit 1 on any problem.  node e2e/dynamic.mjs [cs|nv]
 import { execSync } from 'node:child_process'
@@ -75,6 +77,31 @@ async function fps(page, id, ms = 3000) {
     [id, ms]
   )
 }
+
+// NiiVue pane window as drawn (canvasToMM: the last draw's MVP, not the sync
+// code's own formula): in-plane world mm at the canvas centre, mm per CSS px.
+// The NiiVue instance comes from the viewport's nvRef (React fiber).
+const nvWindow = (page, id) =>
+  page.evaluate(id => {
+    const el = document.querySelector(`[data-viewportid="${id}"]`)
+    let nv
+    find: for (const n of [el, ...el.querySelectorAll('*')]) {
+      const key = Object.keys(n).find(k => k.startsWith('__reactFiber$'))
+      for (let f = n[key]; f; f = f.return)
+        for (let h = f.memoizedState; h && typeof h === 'object' && 'next' in h; h = h.next)
+          if (h.memoizedState?.current?.canvasToMM) {
+            nv = h.memoizedState.current
+            break find
+          }
+    }
+    const r = nv.canvas.getBoundingClientRect()
+    const mm = dx => nv.canvasToMM(...nv.clientToCanvas(r.left + r.width / 2 + dx, r.top + r.height / 2))
+    const c = mm(0), x = mm(50)
+    const depth = { Axial: 2, Sagittal: 0, Coronal: 1 }[/(Axial|Sagittal|Coronal)$/.exec(id)[1]]
+    return { centre: c.filter((_, i) => i !== depth), mmPerPx: Math.hypot(...x.map((v, i) => v - c[i])) / 50 }
+  }, id)
+const sameWindow = (a, b, tol = 0.01) =>
+  Math.abs(a.mmPerPx - b.mmPerPx) <= tol * b.mmPerPx && a.centre.every((v, i) => Math.abs(v - b.centre[i]) <= Math.max(0.5, b.mmPerPx))
 
 async function run(route, prefix) {
   const browser = await chromium.launch({ args: GPU })
@@ -174,6 +201,28 @@ async function run(route, prefix) {
   }
   clearInterval(sample)
   result.peak = { heapMB: Math.round(peak.heapMB), rssMB: Math.round(peak.rssMB) }
+  if (prefix === 'nv' && ct) {
+    const ids = result.step2.map(p => p.id)
+    const before = Object.fromEntries(await Promise.all(ids.map(async id => [id, await nvWindow(page, id)])))
+    const drag = async (tool, dx, dy) => {
+      await page.locator(`[data-cy="${tool}"]`).click()
+      await page.mouse.move(ct.center[0], ct.center[1])
+      await page.mouse.down()
+      await page.mouse.move(ct.center[0] + dx, ct.center[1] + dy, { steps: 10 })
+      await page.mouse.up()
+      await page.waitForTimeout(1000)
+    }
+    await drag('Pan', 60, 40)
+    await drag('Zoom', 0, -80)
+    const after = Object.fromEntries(await Promise.all(ids.map(async id => [id, await nvWindow(page, id)])))
+    result.camera = { before, after }
+    const src = after.ctAxial
+    if (sameWindow(src, before.ctAxial, 0.05)) problems.push('nv: Pan/Zoom drag did not change ctAxial')
+    for (const id of ['ptAxial', 'fusionAxial'])
+      if (!sameWindow(after[id], src)) problems.push(`nv: ${id} window ${JSON.stringify(after[id])} != ctAxial ${JSON.stringify(src)}`)
+    for (const id of ids.filter(id => !id.endsWith('Axial')))
+      if (!sameWindow(after[id], before[id], 1e-3)) problems.push(`nv: ${id} window changed by an axial Pan/Zoom`)
+  }
   await browser.close()
   return result
 }
