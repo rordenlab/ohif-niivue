@@ -145,17 +145,17 @@ Assign Common navigation/display tools and hotkeys to M1, Common measurement too
 - Resume after decisions arrive; record approval against the reviewed diff/evidence. Material subsequent changes require renewed review. Rejected work becomes an actionable row.
 - **Completion gate:** all M0–M11 acceptance checks pass except explicitly approved exceptions; every core row is `pass`; every long-tail row is `pass` or a Chris-approved (or pre-approved) exception; all milestone and topic reviews are approved with no outstanding change requests; a clean setup and full offline e2e run pass against the recorded integration commits; required export/re-import and quantitative checks pass; the consumer installation test passes; final docs and limitations are accurate. Then make the final local rig commit, record its SHA in the handoff, and report completion. Upstream publication is a separately approved action, not a reason to falsely mark implementation incomplete.
 
-## Test cadence (agreed 2026-11-16)
+## Test cadence (break-fast, Chris 2026-11-17)
 
-The full OHIF spec suite took 60+ min per run and was run several times a day; with repacks it throttled iteration. Run each check at the lowest frequency that still catches its bugs:
+Browser checks run after nearly every slice stalled the project. Bundle as much work as possible between gate runs:
 
-| When | Run | Time |
-|---|---|---|
-| Every change | package unit tests; `scripts/quick.sh <pkg>` (working-tree build copied over the install) + dev-server restart; the one or two OHIF specs for the feature (`SPECS="X.spec.ts" sh e2e/specs.sh niivue-viewer`) | seconds to 5 min |
-| Per batch, before a sign-off request | `repack.sh` (committed HEAD) + `e2e/baseline.sh` | ~7 min |
-| Milestone close or PR push only | full `e2e/specs.sh` (NiiVue routes skip `e2e/specs-skip.txt`, specs of milestones not started), unattended | ~30 min |
+| When | Run |
+|---|---|
+| While working (default) | unit tests of the touched package + typecheck only (seconds). No repack, baseline, specs or PR pushes. A browser check only when the change cannot be seen any other way: one targeted `open.mjs`/spec via `quick.sh`, never the suite. |
+| Between slices | commit on topic branches and keep going; merge into integration locally; do not push PR updates. |
+| Gate: only when Chris signs off a planned commit/push | `repack.sh` + `e2e/batch.sh` (baseline + TMTV + petSUV in parallel) + full `e2e/specs.sh` (NiiVue routes skip `e2e/specs-skip.txt`) + CI. Unattended, in the background. |
 
-Never sit idle on a long run: start it in the background and work on code, docs or the next slice meanwhile (not on repacks, which share `node_modules` with a running suite; `quick.sh` too). Keep audits narrow to the change.
+Never sit idle on a gate run: keep coding on topic branches meanwhile (not repacks, which share `node_modules` with a running suite). Audits stay narrow to the change.
 
 ## Risks
 
@@ -212,7 +212,8 @@ Queue one request per coherent topic or milestone; combine their review when the
 | M4 | in progress | D1-02/03/04 pass; panel colour/rename/fill-outline/jump/stats in (#838); delete, outline width, hydrate prompt pending |
 | M6 | in progress | D6-01/02/04 pass, D6-03/06 partial (#842); D6-05 pass (petSUV panel reload); SUV window floored at 0; open: PT drag moves upper bound only (core), exact opacity ramp (core), reload keeps annotations |
 | M5 | in progress | D4-01..04 pass (#839, #844); RTSS export (D4-05) pending |
-| M7–M11 | not started | |
+| M7 | in progress (2026-11-17) | ohif/4d merged into integration d91f72dd (repacked): D2-01..04, 07, 12 pass, D2-05/06 in progress (ramp knee, 2hot hue; camera sync unasserted); `node e2e/dynamic.mjs` (nv clean; cs-side W/L drag no-op recorded). Rig: modes/niivue-dynamic, e2e/dynamic.mjs. |
+| M8–M11 | not started | |
 
 **Iter 19 (checkpoint):** click-move-click: core `annotationIsClickToPlace` (R6) + nv-ohif enables it. OHIF's measurement specs on NiiVue now get through drawing, MeasurementService reflection and the tracking prompt; they stop at cornerstone-internal assertions (cornerstoneTools cachedStats, SVG annotation text). Next M2 steps: rig-side panel-row value comparison cs vs nv (same points), Bidirectional auto short axis (C24), Angle as annotation (C32), rubber-band preview, ipyniivue codegen for R6. **3 pending (R4, R5, R6) → checkpoint, loop stopped.**
 **Iter 18:** Chris asked for the slide ruler + minimap (D7): both landed in nv-ohif (`wsiSlideView.ts`: `overlayStyle.isRulerVisible`, `attachSlideMinimap(view, {corner: 'bottom-right'})`); `nv-D7.png` vs `cs-D7-basic.png`. Corner placement differs from cs (cs: overview bottom-left, scale bar bottom-right); core fixes the scale bar bottom-left. The background tracking spec run was stopped to verify this; rerun pending.

@@ -11,7 +11,7 @@ const require = createRequire(new URL('../viewers/package.json', import.meta.url
 const { chromium } = require('@playwright/test')
 const uid = require('../scripts/studies.json').D2
 const out = new URL('out/', import.meta.url).pathname
-const FRAMES = 763 + 9400 // CT + PT instances
+const FRAMES = 9400 // PT instances (step 1 shows only PT)
 const problems = []
 
 // Sum of RSS (MB) over the browser's processes (CDP lists their pids).
@@ -128,6 +128,17 @@ async function run(route, prefix) {
     if (frames.some(f => f !== (before + 1) % 40)) problems.push(`nv: frame step ${before} -> ${frames}`)
     // Resume for the next step.
     await panel.locator('[data-cy="niivue-4d-play"]').click()
+    // Primary toolbar on the dynamic4D tool groups (D2-07): Length draws in ptAxial.
+    await page.locator('[data-cy="MeasurementTools-split-button-primary"]').click()
+    const [x, y] = result.step1.find(p => p.id === 'ptAxial').center
+    await page.mouse.move(x - 60, y - 60)
+    await page.mouse.down()
+    await page.mouse.move(x + 60, y + 60, { steps: 10 })
+    await page.mouse.up()
+    await page.waitForTimeout(1000)
+    result.lengthTool = await page.locator('[data-viewportid="ptAxial"] [data-measurements] [data-annotation-id]').evaluateAll(e => e.map(s => s.dataset.toolName))
+    if (!result.lengthTool.includes('Length')) problems.push(`nv: Length tool drew ${result.lengthTool}`)
+    await page.locator('[data-cy="WindowLevel"]').click()
   }
 
   await page.evaluate(() => window.services.workflowStepsService.setActiveWorkflowStep('registration'))

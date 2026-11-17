@@ -5,6 +5,7 @@
 import viewer, { modeInstance } from '@ohif/mode-niivue-viewer'
 // Relative: the rig copies this mode next to OHIF's in viewers/modes.
 import initPreclinicalToolGroups from '../../preclinical-4d/src/initToolGroups'
+import preclinicalButtons from '../../preclinical-4d/src/toolbarButtons'
 
 const id = '@ohif/mode-niivue-dynamic'
 const routeName = 'niivue-dynamic'
@@ -27,7 +28,9 @@ const steps = [step('dataPreparation', 'Data Preparation'), step('registration',
 function onModeEnter(ctx) {
   modeInstance.onModeEnter.call(this, ctx)
   const { toolbarService } = ctx.servicesManager.services
-  toolbarService.register([{ id: 'ProgressDropdown', uiType: 'ohif.progressDropdown' }])
+  // preclinical-4d's buttons: cornerstone's target the basic tool groups, not dynamic4D-*.
+  const ids = toolbarButtons.flatMap(b => b.buttons)
+  toolbarService.register(preclinicalButtons.filter(b => ids.includes(b.id) || b.id === 'ProgressDropdown'), true)
   toolbarService.updateSection(toolbarService.sections.secondary, ['ProgressDropdown'])
 }
 

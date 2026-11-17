@@ -11,7 +11,8 @@ export default defineConfig({
   globalSetup: undefined,
   webServer: undefined,
   fullyParallel: false,
-  workers: 1,
+  // Spec files run in parallel; within a file, in order. More than ~3 contends for WebGL and the local DICOMweb server.
+  workers: Number(process.env.SPECS_WORKERS ?? 2),
   retries: 0,
   // The base stops at 10 failures under CI; the oracle needs every spec's result.
   maxFailures: 0,

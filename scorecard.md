@@ -17,7 +17,7 @@ Offline, fresh browser context, all non-local requests blocked. "Problems" = con
 | cs-D6 `/tmtv` | 0 | 3x4 stage with MIP |
 | cs-D7 `/microscopy` | 0 | Slide + overview map |
 | nv-D1 `/niivue-viewer` | 0 | MPRAGE multiplanar renders; SEG not loadable (gap X4) |
-| nv-D2 | 0 | CT shown, 4D PT not hung (no route; gap M7) |
+| nv-D2 | 0 | CT shown, 4D PT not hung (no route; gap M7). 2026-11-17: M7 route hangs default4D, 0 problems |
 | nv-D3 | 0 | Scout hung → black viewport (C01 gap); Body 3.0 CE renders MPR + 3D (`nv-D3-body.png`); window washed out (C05 gap) |
 | nv-D4 | 0 | CT renders MPR + 3D; RTSTRUCT not loadable (gap X5) |
 | nv-D5 | 1 | `No protocol niivueMprAnd3D found` (gap M1) |
@@ -135,18 +135,18 @@ cornerstone `/viewer`: 95 pass, 3 fail (DicomTagBrowser: `Layout`/`MoreTools` bu
 
 | ID | Tier | Action → expected | M | State | Evidence | Blocker/approval |
 |---|---|---|---|---|---|---|
-| D2-01 | C | 4D PT loads (all frames), cine auto-plays 24 fps | M7 | not started | | |
-| D2-02 | C | Frame selector, fps 1–50, play/pause | M7 | not started | | |
-| D2-03 | C | Step dataPreparation: 1x3 PT axial/sagittal/coronal | M7 | not started | | |
-| D2-04 | C | Step registration: 3x3 fusion/CT/PT rows | M7 | not started | | |
-| D2-05 | C | PT MIP `2hot` opacity ramp; fusion CT+PT 0.8 | M7 | not started | | |
-| D2-06 | C | Sync: camera per orientation; VOI groups ct/pt/fusion | M7 | not started | | |
-| D2-07 | C | Primary toolbar (Length, Bidirectional, Arrow, Ellipse, Zoom, W/L, Crosshairs, Pan) | M7 | not started | | |
+| D2-01 | C | 4D PT loads (all frames), cine auto-plays 24 fps | M7 | pass | PT 9400 instances -> one 4D NIfTI (40 frames x 235 slices); panes share one buffer via core frameSource. Auto-play on ptAxial: 24.0 fps measured (cs 24.3 in one run, 0 in another: its auto-play is flaky), all PT panes step together. Hardware GL; headless SwiftShader caps NiiVue at ~7 fps. | `node e2e/dynamic.mjs` (out/dynamic.json); nv-D2-step1.png |
+| D2-02 | C | Frame selector, fps 1–50, play/pause | M7 | pass | nv-ohif panel `dynamic-volume`: play/pause (0 fps paused), fps stepper 1-50 (set 10 -> 10.0 measured), frame stepper/slider (33 -> 34 on all 3 PT panes). Acts on every pane of the series. Gap: no per-pane cine bar; Computed/SUM controls are M10 (D2-10). | out/dynamic.json |
+| D2-03 | C | Step dataPreparation: 1x3 PT axial/sagittal/coronal | M7 | pass | OHIF's default4D stage on NiiVue panes: same ids + cells as cs, each pane in its protocol view (data-view asserted). | out/dynamic.json; nv-D2-step1.png vs cs-D2-step1.png |
+| D2-04 | C | Step registration: 3x3 fusion/CT/PT rows | M7 | pass | Same 9 ids + cells as cs, all loaded, views asserted; fusion PT overlay steps with the series. Steps switched via workflowStepsService (OHIF's dropdown drives the same call). | out/dynamic.json; nv-D2-step2.png vs cs-D2-step2.png |
+| D2-05 | C | PT MIP `2hot` opacity ramp; fusion CT+PT 0.8 | M7 | in progress | The protocol's PT 'MIP' has no slab, so cornerstone shows slices; NiiVue does too (isMip needs fullVolume). 2hot added in nv-ohif (vtk preset in RGB, black at 0); fusion PT 2hot at 0.8 over CT. Ramp approximated by a knee (core overlay LUT alpha, as D6-03). Gap: cornerstone's 2hot (Lab) reads more orange/yellow than NiiVue's RGB version. | nv-D2-step1.png, nv-D2-step2.png |
+| D2-06 | C | Sync: camera per orientation; VOI groups ct/pt/fusion | M7 | in progress | VOI: W/L drag in ctAxial 8019/3009 -> 8659/3329, fusionAxial follows, ptAxial stays 5/3 (asserted). Panes sharing groups share the crosshair (M6 viewportSync); camera-per-orientation not asserted yet. cs reference: the same headless drag left cs ctAxial unchanged (recorded). | out/dynamic.json |
+| D2-07 | C | Primary toolbar (Length, Bidirectional, Arrow, Ellipse, Zoom, W/L, Crosshairs, Pan) | M7 | pass | preclinical-4d's buttons (they target the dynamic4D-* groups; cornerstone's defaults do not) per step; Length drawn in ptAxial (measurement span asserted). NiivueCrosshair stands in for Crosshairs (as /niivue-viewer). | out/dynamic.json |
 | D2-08 | C | Step roiQuantification: 1x3 fusion + Brush/Eraser/Threshold + RectangleROIStartEndThreshold | M10 | not started | | |
 | D2-09 | C | Step kineticAnalysis: 3 fusion + chart; TAC per segment within 1% of OHIF | M10 | not started | | |
 | D2-10 | C | Computed SUM/AVERAGE/SUBTRACT over frame range; voxel error < 1e-3 rel; 4D/Computed toggle | M10 | not started | | |
 | D2-11 | C | CSV export: Time Data, ROIStats | M10 | not started | | |
-| D2-12 | C | Peak memory + timings recorded for 9400-instance PT | M7 | not started | | |
+| D2-12 | C | Peak memory + timings recorded for 9400-instance PT | M7 | pass | Load (cs: all PT frames fetched; nv: fetch + dcm2niix + 3 panes shown): cs 7.3 s, nv 15.7 s. Peak browser RSS (all Chromium processes, through step 2): cs 6524 MB, nv 6165 MB. Peak JS heap (excludes ArrayBuffers): cs 303 MB, nv 454 MB. Hardware GL. | out/dynamic.json |
 
 ## D3 Measurement tracking
 
