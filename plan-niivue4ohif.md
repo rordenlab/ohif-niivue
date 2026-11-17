@@ -207,7 +207,7 @@ Queue one request per coherent topic or milestone; combine their review when the
 | M2 | in progress | C23–C28, C24, C32, C34, C15 pass; undo/redo, SR export/import (R13); OHIF specs on NiiVue 69/98 (2026-11-16) |
 | M3 | in progress | D7-01/02/05/06/07 pass; slide tools + µm panel rows (D7-03/04, #836/#837); SR export for slide rows and edit handles pending |
 | M4 | in progress | D1-02/03/04 pass; panel colour/rename/fill-outline/jump/stats in (#838); delete, outline width, hydrate prompt pending |
-| M6 | in progress | D6-01/02/04 pass, D6-03/06 partial (#842); open: fusion turns red when PT window < 0, exact opacity ramp (core), petSUV panel (D6-05) |
+| M6 | in progress | D6-01/02/04 pass, D6-03/06 partial (#842); SUV window floored at 0 (e2fd3197); open: PT drag moves upper bound only (core), exact opacity ramp (core), petSUV panel (D6-05) |
 | M5 | in progress | D4-02/03/04 pass (#839); hydrate prompt (D4-01) and RTSS export (D4-05) pending |
 | M7–M11 | not started | |
 
@@ -247,4 +247,4 @@ Inventory (measured counts; sizes = uncompressed upper bound unless noted):
 
 **Iter 23:** demo stub modes offered only where OHIF offers their counterpart (isValidMode: microscopy SM; TMTV PT+CT; 4D MRN M1; segmentation any image modality), renamed "NiiVue <demo> (preview)". '3D Cinematic' (core path tracer) in the pane orientation menu; corner text hidden on panes switched to 3D (nv-ohif d2c5df4d installed). #818 metal job had failed to get a runner; rerun green. M4 started: dcm2niix SEG → label NIfTI (X4) on `~/src/dcm2niix-ohif` branch `ohif/seg`, measuring D1 overlap first (Chris chose dcm2niix over a JS decoder).
 
-**Next action:** M6 remainder: fusion red when PT window < 0 (D6-06), petSUV panel (D6-05); then the shared SEG/RT hydrate prompt (D1-01, D4-01) or M7 4D.
+**Next action:** petSUV panel (D6-05), then the shared SEG/RT hydrate prompt (D1-01, D4-01) or M7 4D. Core sign-off candidates batched for M6: PT upper-only windowing mode, overlay LUT alpha (exact fusion ramp).
