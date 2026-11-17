@@ -10,5 +10,7 @@ Repo: niivue/mono (core) · Rows: D1-15, D1-16, D1-17, D2-08, D6-11
 - Shape fills (circle, rectangle, sphere) as drawing primitives taking mm geometry.
 Core API change: **approved by Chris 2026-11-17**. Implemented, gate pending: `PEN_SHAPE.SPHERE` + `drawShapeFill` (core `feat/drawing-3d-pen` 6563f3d1, codegen 6e1a3b73, bench `benchmarks/pen-bench.ts`); nv-ohif `ohif/pen-wiring` 236f9d0d.
 
+**Review (2026-11-17):** Approved and implemented; fix the sphere boundary finding and complete the gate. No repeat API approval.
+
 **Evidence**
 scorecard D1-15..17, D2-08, D6-11; mono-ohif `ohif/m8` 5c516c95..831ebc53.

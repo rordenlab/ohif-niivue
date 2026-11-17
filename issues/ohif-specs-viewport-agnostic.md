@@ -7,5 +7,7 @@ Specs fail on non-cornerstone viewports for harness reasons, not behaviour: `pag
 **Proposal**
 Wait on viewport-agnostic signals (e.g. a `data-loaded` attribute or a viewport service event) and read measurement values from the measurement service/panel rather than cornerstone SVG.
 
+**Review (2026-11-17):** Accept renderer-independent waits/selectors; keep measurement and rendered-image assertions. Readiness alone is not a behavior check.
+
 **Evidence**
 e2e/out/specs-niivue-viewer.log; cs 95/98 vs NiiVue 55/98 before fixes (audit_response.md); rig patches in scripts/patch-viewers.

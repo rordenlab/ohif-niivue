@@ -7,5 +7,7 @@ Slide tools (point, line, rectangle, ellipse, circle, polygon, freehand) draw an
 **Proposal**
 Reuse the volume annotation handle/resize logic (control points, cancel-revert, undo step) for slide annotations in slide (µm) coordinates.
 
+**Review (2026-11-17):** Accept: reuse annotation editing concepts with slide geometry, cancellation and undo.
+
 **Evidence**
 e2e/out/nv-D7-tools.png; scorecard D7-03; core PR #836 (R16).

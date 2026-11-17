@@ -9,5 +9,7 @@ Repo: niivue/mono (nv-ohif) · Rows: C11, C12, C16
 **Proposal**
 NiiVue `toggleImageSliceSync` shadow (sync slice position by world coord across panes of a group); ReferenceLines as the other panes' plane intersection drawn on the 2D tile (or an explicit approved exception); reuse the 4D cine clock for slice stepping.
 
+**Review (2026-11-17):** Accept bridge work on existing geometry and cine; crosshair sync is not parity. No core API shown necessary.
+
 **Evidence**
 scorecard C11, C12, C16; nv-ohif viewportSync.ts.

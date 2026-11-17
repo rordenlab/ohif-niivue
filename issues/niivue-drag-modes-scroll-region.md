@@ -11,5 +11,7 @@ Repo: niivue/mono (core) · Rows: C13, C37
 
 **Status** 2026-11-17: implemented, gate pending (core `feat/drawing-3d-pen` 95514e30; nv-ohif `ohif/pen-wiring` 236f9d0d).
 
+**Review (2026-11-17):** Approved and implemented; fix the two wiring findings (drag scroll, negative-scale windowing) and gate.
+
 **Evidence**
 e2e/out/nv-D5-scroll.png; scorecard C13, C37; nv-ohif `ohif/m1m3` (keyboard scroll, #848).
