@@ -8,7 +8,7 @@ M0 accepted; M1-M7 in progress; M8-M11 not started (details: `plan-niivue4ohif.m
 
 Upstream PRs on niivue/mono, stacked: #811/#812 (R2/R3), #814-#820 (R5-R11), #824-#844 (R12-R20); all open. Sign-off: R14 (#834/#835 core history API) **signed off** 2026-11-17; R15 (cancel-in-progress, same PRs) **signed off** 2026-11-17. R16-R20 (#836-#844: slides, SEG panel, RTSTRUCT, TMTV, SEG/RT hydrate) pushed, review pending. dcm2niix: R4, R10 pushed to `development`. Stack roots #824/#825 conflict with main, #827 with #824: to be merged (not rebased).
 
-M7 (4D) bundle merged locally into mono `ohif/integration` (b59298d5, fixes in progress); not pushed, gate pending Chris's sign-off. Evidence: `node e2e/dynamic.mjs`.
+M7 (4D) bundle merged locally into mono `ohif/integration` (c3ba84bf: bundle + round 20-21 audit fixes); not pushed, gate pending Chris's sign-off. Evidence: `node e2e/dynamic.mjs`.
 
 Cadence is break-fast (plan **Test cadence**): unit tests + typecheck while working; repack, `sh e2e/batch.sh`, full `e2e/specs.sh` (`SPECS_WORKERS`, default 2) and pushes only at a signed-off gate.
 
