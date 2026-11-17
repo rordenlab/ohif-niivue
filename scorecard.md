@@ -131,7 +131,7 @@ Triage 2026-11-17 (code reading, last full run): DicomTagBrowser 3: studies ...0
 | D1-25 | L | ClickSegment | M8 | approved exception | | Pre-approved 2026-11-15 (AI-assisted) |
 | D1-26 | L | MarkerLabelmap | M8 | approved exception | | Pre-approved 2026-11-15 (AI-assisted) |
 | D1-27 | L | LabelmapSlicePropagation | M8 | approved exception | | Pre-approved 2026-11-15 (AI-assisted) |
-| D1-28 | C | STOW: saved SEG/RTSS/SR persist across server restart, listed via QIDO | M8 | in progress | Rig `scripts/stow.mjs` (uncommitted): POST /studies stored under data/stow (mirror manifest/www untouched); series list, metadata, instance, frames and bulk pixel data merged at serve time. Checked by curl on a temp store: STOW SEG → restart → QIDO lists it, Part 10 byte-identical, frames correct. SR/RTSS and browser save pending gate. | scripts/stow.mjs |
+| D1-28 | C | STOW: saved SEG/RTSS/SR persist across server restart, listed via QIDO | M8 | in progress | Rig `scripts/stow.mjs` (committed 7f60813): POST /studies stored under data/stow (mirror manifest/www untouched); series list, metadata, instance, frames and bulk pixel data merged at serve time. Checked by curl on a temp store: STOW SEG → restart → QIDO lists it, Part 10 byte-identical, frames correct. Round-23 audit: handler test on a temp store passes SEG + RTSTRUCT multipart STOW, index reload, QIDO series/metadata, instance, bulk pixels, non-byte-aligned SEG frames (30 assertions). SR and browser save pending gate. | scripts/stow.mjs |
 
 ## D2 4D dynamic
 
