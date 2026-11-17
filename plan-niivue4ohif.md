@@ -194,6 +194,7 @@ Queue one request per coherent topic or milestone; combine their review when the
 | R15 | **core API** sign-off (small) | M2 D3-09, C30/C31 | Core `ohif/cancel-in-progress`: `isAnnotationInProgress`, `cancelAnnotationInProgress()`. nv-ohif `ohif/output-stack` + `ohif/cancel-in-progress`: orthogonal localizer outputs ride along and the wheel / jumpToImage / measurement jump step through them (D3 scout 1/2 -> 2/2); right-click mid-draw offers Delete; Backspace cancels a half-drawn contour first. Kept separate from R14 (under audit). | Approve API + push/PR | **pushed** 2026-11-16: niivue/mono#834 (core, on #827), #835 (nv-ohif, on #828) |
 | R16 | core + nv-ohif (M3) | D7-03/04/05 | Slide vector annotation tools with mm stats (core) and OHIF tool/panel mapping in µm (nv-ohif). Checked on D7. | stacked PR, review at end | **pushed** 2026-11-16: niivue/mono#836 (core, on #834), #837 (nv-ohif, on #835) |
 | R17 | nv-ohif (M4) | D1-04..09 | OHIF segmentation panel drives the NiiVue SEG drawing (visibility, colour, rename, fill/outline, jump, stats). Uses TS-private cornerstoneTools segmentation-state methods. | stacked PR, review at end | **pushed** 2026-11-16: niivue/mono#838 (on #837) |
+| R18 | nv-ohif (M5) | D4-01..04 | RTSTRUCT rasterized to a NiiVue drawing over the CT, driven by the segmentation panel; area loss <=1.37%. Batch check: repack 83c31825 + baseline exit 0. | stacked PR, review at end | **pushed** 2026-11-16: niivue/mono#839 (on #838) |
 0 pending. #811 (core windowingStep) merged 2026-11-16. Open upstream PRs: #836/#837 (M3 slides), #834/#835 (R14+R15), #827 (R13 core), #828 (R13 nv-ohif), #824 (R12 core), #825 (R12 nv-ohif), #819 (R11 core loadDrawing placement, vs main), #820 (R11 nv-ohif SEG drawing, on #814), #812 (nv-ohif M1; base was #811's branch, retarget to main), #814 (R5 nv-ohif follow-ups, stacked on #812), #815 (R6 core annotationIsClickToPlace, on main), #816 (R8 RGB slide windowing, on main), #817 (R7 annotationIsDrawnFromCenter, stacked on #815), #818 (R9 ROI area/mask, stacked on #817). Address their review comments as they arrive.
 
 ## Status
@@ -206,7 +207,8 @@ Queue one request per coherent topic or milestone; combine their review when the
 | M3 | in progress | D7-01/02/05/06/07 pass; slide tools + µm panel rows (D7-03/04, #836/#837); SR export for slide rows and edit handles pending |
 | M4 | in progress | D1-02/03/04 pass; panel colour/rename/fill-outline/jump/stats in (#838); delete, outline width, hydrate prompt pending |
 | M6 | in progress | PT SUVbw (D6-05); stages pending |
-| M5, M7–M11 | not started | |
+| M5 | in progress | D4-02/03/04 pass (#839); hydrate prompt (D4-01) and RTSS export (D4-05) pending |
+| M7–M11 | not started | |
 
 **Iter 19 (checkpoint):** click-move-click: core `annotationIsClickToPlace` (R6) + nv-ohif enables it. OHIF's measurement specs on NiiVue now get through drawing, MeasurementService reflection and the tracking prompt; they stop at cornerstone-internal assertions (cornerstoneTools cachedStats, SVG annotation text). Next M2 steps: rig-side panel-row value comparison cs vs nv (same points), Bidirectional auto short axis (C24), Angle as annotation (C32), rubber-band preview, ipyniivue codegen for R6. **3 pending (R4, R5, R6) → checkpoint, loop stopped.**
 **Iter 18:** Chris asked for the slide ruler + minimap (D7): both landed in nv-ohif (`wsiSlideView.ts`: `overlayStyle.isRulerVisible`, `attachSlideMinimap(view, {corner: 'bottom-right'})`); `nv-D7.png` vs `cs-D7-basic.png`. Corner placement differs from cs (cs: overview bottom-left, scale bar bottom-right); core fixes the scale bar bottom-left. The background tracking spec run was stopped to verify this; rerun pending.
@@ -244,4 +246,4 @@ Inventory (measured counts; sizes = uncompressed upper bound unless noted):
 
 **Iter 23:** demo stub modes offered only where OHIF offers their counterpart (isValidMode: microscopy SM; TMTV PT+CT; 4D MRN M1; segmentation any image modality), renamed "NiiVue <demo> (preview)". '3D Cinematic' (core path tracer) in the pane orientation menu; corner text hidden on panes switched to 3D (nv-ohif d2c5df4d installed). #818 metal job had failed to get a runner; rerun green. M4 started: dcm2niix SEG → label NIfTI (X4) on `~/src/dcm2niix-ohif` branch `ohif/seg`, measuring D1 overlap first (Chris chose dcm2niix over a JS decoder).
 
-**Next action:** M4 leftovers (segment delete, D1-01 hydrate prompt, jump click check) or M5 RTSTRUCT (D4: rasterize contours with dcm2niix/NiiVue, list/toggle/jump via the same panel route).
+**Next action:** M6 TMTV display (D6-01..06: stage layouts, fusion, inverted PT, MIP rotate/jump, sync across 10 panes) or the shared hydrate prompt for SEG/RT (D1-01, D4-01).
