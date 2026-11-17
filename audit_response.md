@@ -372,3 +372,21 @@ Review of `ohif/m8` (5c516c95..831ebc53) plus rig `scripts/stow.mjs`. Fixes in n
 Bench (erase loop of Delete Segment, 5.4M voxels, 5% labelled, median of 20): 1.7-1.8 -> 1.8-2.0 ms (one index pass added; deletion only). constrainEdit unchanged; the stroke commit writes its kept voxels into each group pane (kept-sized, one drawing refresh per pane). nv-ohif 436 pass (431 + 5), tsc clean, biome clean (pre-existing warning/info only). No repack/browser run.
 
 Round 22 follow-up (SUVpeak bench): the round-22 native-order SUVpeak scan was 27-40% slower than before (interleaved medians, 5.4M voxels: 12.6-14.1 -> 17.5-18.3 ms) because its strides came out of `.map()` as doubles, making typed-array indices doubles. `| 0` int strides (nv-ohif `ohif/suvpeak-int`): now 7.9-8.7 ms, results identical on flipped, tied and untied data. Threshold + CT range (55-60 ms) is unchanged by round 22; its per-voxel CT test is a known cost.
+
+# Round 24 — M8 fixes, M9/M10 fixes, M1-M3 (2026-11-17)
+
+Review: /tmp/round24-audit.md (M8 724979f9, M9/M10 2c05c64f + suvpeak-int 48c3a5e1, M1-M3 aeae89b6). All five round-23 M8 and five round-22 M9/M10 corrections verified by the reviewer.
+
+| # | Finding | Decision | Resolution |
+|---|---|---|---|
+| 1 | P1 M8: undo/redo of Delete Segment resolves the controller's current session, writing old voxels into a replacement SEG; a closed origin pane leaves surviving peers empty | **Fixed** (`ohif/r24-m8m9` 1a1adf7f) | Deletion history is bound to the original live session group (as stroke memos): undo restores surviving peers, inert once the group ended. Regression `deleteSegment_undo_reachesSurvivingPanes_notAReplacement` (replaces the old delete test). Erase loop (5.4M voxels, median of 3): 4bb10064 1.26 ms, 724979f9 1.93 ms, now 1.48-1.77 ms; the old loop recorded no undo positions, so parity is not possible; the panel no longer re-scans on delete/redo. |
+| 2 | P2 M10: returning from computed mode reloads each pane's own frame; mid-step panes stay apart | **Fixed** (72b4d0d4) | `showFrames` restores scaling then sets every pane to the recorded group frame. Extended `a pending frame step does not overwrite a computed volume` to two panes. |
+| 3 | P2 M9: module-level `armedPens` keeps destroyed panes and volume buffers alive | **Fixed** (0b8abfa8) | `armedPens` is a WeakSet; segment changes retarget registered panes only. The GC-timing test the fix agent added was dropped (1c463480): it is timing-dependent (failed under one seed) and a WeakSet cannot hold a pane by construction. |
+| 4 | P2 M1-M3: restoring a native measurement can change its plane | **Fixed** (`ohif/r24-m1m3` 85b7ed24) | Native rows store `sliceType`; restore tries that plane first, foreign rows keep geometric inference (depth from the points, not stored twice). Test "a released native row is restored on the plane it was drawn on". |
+| 5 | P2: an older released-row jump overrides a newer live-row jump | **Fixed** (3ce5c8b0) | Pending jump uid updated before the live-row early return. Extended the jump test. |
+| 6 | P2: hidden measurements reappear after restoration | **Fixed** (d0c6169b) | Any reflect over an existing row keeps `isVisible: false` and re-hides once registered (also covers editing a hidden row in place). Extended the re-import test. |
+| 7 | P2: Next/Previous do not switch split localizer outputs | **Fixed** (862a36c2) | On a split series `scrollImage` steps the display set's instances via `jumpToImage`. Test "scrollImage steps a split series across its outputs". |
+
+Correction (mine): the reviewer's benchmark (8 rotating blocks) measured segmentStats 15.27 ms at 4bb10064, 11.08 ms at 2c05c64f and 11.08 ms with int strides. So the round-22 scan was not slower on their fixture and the int-stride "2x" I recorded in the Round 22 follow-up is not reproduced; my interleaved bench used other data. The int strides stay (no regression, equal output).
+
+Merged into integration 38ab2ed6 (after main-sync2 d38e10e9): nv-ohif 443 pass (also 3x --randomize), tsc and lint clean; core == origin/main; nv-ohif differs from #845 only by the M8/M9/M10/M1-M3 bundles (rtDrawing, suv, segDrawing identical). Browser gate pending Chris's sign-off.
