@@ -31,6 +31,16 @@ async function open(route, uid) {
       for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000))
       return btoa(s)
     }
+    // A NiiVue pane's instance (the viewport's nvRef, via its React fiber).
+    window.__nv = id => {
+      const el = document.querySelector(`[data-viewportid="${id}"]`)
+      for (const n of el ? [el, ...el.querySelectorAll('*')] : []) {
+        const key = Object.keys(n).find(k => k.startsWith('__reactFiber$'))
+        for (let f = n[key]; f; f = f.return)
+          for (let h = f.memoizedState; h && typeof h === 'object' && 'next' in h; h = h.next)
+            if (h.memoizedState?.current?.canvasToMM) return h.memoizedState.current
+      }
+    }
   })
   let frames = 0
   page.on('requestfinished', r => r.url().includes('/frames/') && frames++)
@@ -38,6 +48,23 @@ async function open(route, uid) {
   await page.goto(`http://localhost:3000/${route}?StudyInstanceUIDs=${uid}`)
   return { browser, page, frames: () => frames }
 }
+// Name and text of the download `act` triggers.
+async function downloaded(page, act, what) {
+  try {
+    const d = page.waitForEvent('download', { timeout: 120000 })
+    await act()
+    const dl = await d
+    return { name: dl.suggestedFilename(), text: readFileSync(await dl.path(), 'utf8') }
+  } catch (e) {
+    problems.push(`${what}: no download (${e.message.split('\n')[0]})`)
+  }
+}
+// Opens side panel tab `name` unless `sel` is already visible (OHIF's tab buttons).
+async function showPanel(page, name, sel) {
+  if (!(await page.locator(sel).isVisible())) await page.locator(`[data-cy="${name}-btn"]`).click({ timeout: 10000 }).catch(() => {})
+}
+// Relative error with the plan's zero rule: denominator floored at 1e-3 x `scale`.
+const relErr = (got, ref, scale) => (got === ref ? 0 : Math.abs(got - ref) / Math.max(Math.abs(ref), 1e-3 * scale))
 const decode = (b64, Type) => {
   const b = Buffer.from(b64, 'base64')
   return new Type(b.buffer, b.byteOffset, b.byteLength / Type.BYTES_PER_ELEMENT)
@@ -136,10 +163,85 @@ const CS_HELPERS = () => {
   }
 }
 
+// D6-11 / D2-08: OHIF's Brush, Eraser (and Threshold) toolbar buttons stroked
+// across RAS `mm` on pane `id`, each into a new segment; label read back.
+async function brush(page, id, mm, threshold) {
+  const segment = v => page.evaluate(async v => (await window.commandsManager.runCommand('niivueTMTVStats'))?.segments.find(s => s.value === v) ?? null, v)
+  const stroke = async tool => {
+    const [x, y] = await page.evaluate(
+      ({ id, mm }) => {
+        const nv = window.__nv(id)
+        nv.setCrosshairPos(mm)
+        const p = nv.mmToCanvas(mm)
+        const r = nv.canvas.getBoundingClientRect()
+        const dpr = nv.canvas.width / r.width
+        return [r.left + p.x / dpr, r.top + p.y / dpr]
+      },
+      { id, mm }
+    )
+    await page.waitForTimeout(500)
+    await page.locator('[data-cy="NvSegmentationTools-split-button-secondary"]').click({ timeout: 10000 })
+    await page.locator(`[data-cy="${tool}"]`).click({ timeout: 10000 })
+    await page.mouse.move(x - 15, y)
+    await page.mouse.down()
+    await page.mouse.move(x + 15, y, { steps: 10 })
+    await page.mouse.up()
+    await page.waitForTimeout(1500)
+  }
+  const out = {}
+  const where = `${id} brush`
+  const v = await page.evaluate(() => window.commandsManager.runCommand('niivueAddSegment', {}))
+  await stroke('NvBrush')
+  out.brush = await segment(v)
+  if (!out.brush?.count) problems.push(`${where}: Brush painted nothing in segment ${v}`)
+  await stroke('NvEraser')
+  out.eraser = await segment(v)
+  if (!((out.eraser?.count ?? 0) < (out.brush?.count ?? 0))) problems.push(`${where}: Eraser left ${out.eraser?.count} of ${out.brush?.count} voxels`)
+  if (threshold) {
+    const t = await page.evaluate(() => window.commandsManager.runCommand('niivueAddSegment', {}))
+    await stroke('NvThreshold')
+    out.threshold = await segment(t)
+    const s = out.threshold
+    if (!s?.count) problems.push(`${where}: Threshold brush painted nothing`)
+    else if (s.min < 2.5 || s.max > 50) problems.push(`${where}: Threshold brush kept SUV ${s.min}..${s.max}, outside 2.5..50`)
+  }
+  return out
+}
+
 const CONFIGS = [
   { strategy: 'roi_stat', weight: 0.41 },
   { strategy: 'range', ptLower: 2.5, ptUpper: 100, ctLower: -1024, ctUpper: 1024 },
 ]
+
+// OHIF's TMTV CSV (createAndDownloadTMTVReport): segment 1's row by column
+// name (cs carries more stats columns), the Patient ID / Study Date lines and
+// the Total rows. Numbers within 2%, identifiers exact; id/label differ by design.
+function compareTmtvCsv(what, cs, nv) {
+  const parse = text => {
+    const lines = text.split('\n')
+    const head = lines[0].split(','), row = lines[1].split(',')
+    const pick = k => lines.find(l => l.startsWith(k))?.split(',')
+    return { head, col: Object.fromEntries(head.map((h, i) => [h, row[i]])), pick }
+  }
+  if (!cs?.text || !nv?.text) return problems.push(`${what}: missing (cs ${!!cs?.text}, nv ${!!nv?.text})`)
+  const a = parse(cs.text), b = parse(nv.text)
+  const out = { names: [cs.name, nv.name], csOnly: a.head.filter(h => !b.head.includes(h)), values: {} }
+  const nvOnly = b.head.filter(h => !a.head.includes(h))
+  if (nvOnly.length) problems.push(`${what}: columns not in cornerstone's: ${nvOnly}`)
+  for (const k of b.head.filter(h => a.head.includes(h) && !['id', 'label'].includes(h))) {
+    const [x, y] = [a.col[k], b.col[k]]
+    out.values[k] = [x, y]
+    const numeric = x !== '' && !Number.isNaN(Number(x)) && !/UID$/.test(k)
+    if (numeric ? !within(Number(y), Number(x), 0.02) : x !== y) problems.push(`${what}: ${k} nv ${y} vs cs ${x}`)
+  }
+  for (const k of ['Patient ID', 'Study Date']) if (a.pick(k)?.join() !== b.pick(k)?.join()) problems.push(`${what}: '${k}' line nv ${b.pick(k)} vs cs ${a.pick(k)}`)
+  for (const k of ['Total Metabolic Tumor Volume', 'Total Lesion Glycolysis']) {
+    const [x, y] = [a.pick(k), b.pick(k)]
+    out.values[k] = [x?.[2], y?.[2]]
+    if (!x || !y || x[1] !== y[1] || !within(Number(y[2]), Number(x[2]), 0.02)) problems.push(`${what}: '${k}' nv ${y} vs cs ${x}`)
+  }
+  return out
+}
 
 async function d6() {
   const uid = studies.D6
@@ -192,14 +294,26 @@ async function d6() {
               window.__addRoi(roi, v, window.__element())
               await cm.runCommand('thresholdSegmentationByRectangleROITool', { segmentationId, config, segmentIndex: 1 })
               const stats = await cm.runCommand('calculateTMTV', { segmentations: svc.getSegmentations() })
+              // Segment stats (peakValue = SUVpeak, the CSV's columns) land from a 1 s debounced handler.
+              const t0 = Date.now()
+              let named
+              while (!(named = svc.getSegmentation(segmentationId)?.segments[1]?.cachedStats?.namedStats)?.lesionGlycolysis) {
+                if (Date.now() - t0 > 60000) throw new Error('cs segment stats missing after 60 s')
+                await new Promise(r => setTimeout(r, 250))
+              }
               const lm = t.utilities.segmentation.getOrCreateSegmentationVolume(segmentationId)
               const lab = lm.voxelManager.getCompleteScalarDataArray()
               const idx = []
               for (let i = 0; i < lab.length; i++) if (lab[i] === 1) idx.push(i)
-              return { tmtv: stats.tmtv, tlg: stats.tlg, idx: window.__b64(Int32Array.from(idx)), grid: window.__grid(lm) }
+              return { tmtv: stats.tmtv, tlg: stats.tlg, peak: named.peakValue?.value, idx: window.__b64(Int32Array.from(idx)), grid: window.__grid(lm) }
             },
             { roi: res.roi, config }
           )
+        )
+        // As the TMTV panel's CSV button (PanelROIThresholdExport).
+        res.cs.at(-1).csv = await downloaded(page, () =>
+          page.evaluate(tmtv => window.commandsManager.runCommand('exportTMTVReportCSV', { segmentations: window.services.segmentationService.getSegmentations(), tmtv, config: {} }), res.cs.at(-1).tmtv),
+          `cs D6 ${config.strategy} TMTV CSV`
         )
       }
     }
@@ -210,18 +324,27 @@ async function d6() {
     const { browser, page } = await open('niivue-tmtv', uid)
     if (await until(page, () => nvLoaded(page), 300000, 'nv D6 panes')) {
       await page.waitForTimeout(3000)
-      for (const config of CONFIGS)
+      for (const config of CONFIGS) {
         res.nv.push(
           await page.evaluate(
             async ({ roi, config }) => {
               const cm = window.commandsManager
               const r = await cm.runCommand('niivueROIThreshold', { ...config, segmentIndex: 1, roi })
               const lm = await cm.runCommand('niivueGetLabelmap')
-              return r && lm && { tmtv: r.tmtv, tlg: r.tlg, count: r.count, label: window.__b64(lm.label), dims: lm.dims, affine: lm.affine }
+              const peak = r?.segments.find(s => s.value === 1)?.peak
+              return r && lm && { tmtv: r.tmtv, tlg: r.tlg, peak, count: r.count, label: window.__b64(lm.label), dims: lm.dims, affine: lm.affine }
             },
             { roi: { points: res.roi.points, startCoordinate: res.roi.startCoordinate, endCoordinate: res.roi.endCoordinate }, config }
           )
         )
+        await showPanel(page, 'tmtv', '[data-cy="exportTmtvCsvReport"]')
+        res.nv.at(-1).csv = await downloaded(page, () => page.locator('[data-cy="exportTmtvCsvReport"]').click({ timeout: 10000 }), `nv D6 ${config.strategy} TMTV CSV`)
+      }
+      // D6-11 through the toolbar on ptAXIAL, across the hottest voxel; OHIF's default threshold-brush range.
+      const [x, y] = res.roi.points.reduce((a, p) => [a[0] + p[0] / 4, a[1] + p[1] / 4], [0, 0])
+      const hot = [-x, -y, res.roi.startCoordinate + (4 * (res.roi.endCoordinate - res.roi.startCoordinate)) / 9.5]
+      await page.evaluate(() => window.commandsManager.runCommand('niivueSetThresholdRange', { range: [2.5, 50] }))
+      res.brush = await brush(page, 'ptAXIAL', hot, true).catch(e => problems.push(`ptAXIAL brush: ${e.message.split('\n')[0]}`))
     }
     await browser.close()
   }
@@ -241,14 +364,16 @@ async function d6() {
       else if (A.has(map[i])) both++
     }
     const dice = A.size + nB ? (2 * both) / (A.size + nB) : 1
-    const row = { strategy: config.strategy, cs: { tmtv: cs.tmtv, tlg: cs.tlg, voxels: A.size }, nv: { tmtv: nv.tmtv, tlg: nv.tlg, voxels: nB }, dice, nvOutsideCsGrid: outside }
+    const row = { strategy: config.strategy, cs: { tmtv: cs.tmtv, tlg: cs.tlg, peak: cs.peak, voxels: A.size }, nv: { tmtv: nv.tmtv, tlg: nv.tlg, peak: nv.peak, voxels: nB }, dice, nvOutsideCsGrid: outside }
+    if (!within(nv.peak, cs.peak, 0.02)) problems.push(`D6 ${config.strategy}: SUVpeak nv ${nv.peak} vs cs ${cs.peak} (> 2%)`)
+    row.csv = compareTmtvCsv(`D6 ${config.strategy} CSV`, cs.csv, nv.csv)
     summary.push(row)
     if (!A.size) problems.push(`D6 ${config.strategy}: cornerstone labelmap empty`)
     if (!within(nv.tmtv, cs.tmtv, 0.02)) problems.push(`D6 ${config.strategy}: TMTV nv ${nv.tmtv} vs cs ${cs.tmtv} (> 2%)`)
     if (!within(nv.tlg, cs.tlg, 0.02)) problems.push(`D6 ${config.strategy}: TLG nv ${nv.tlg} vs cs ${cs.tlg} (> 2%)`)
     if (!(dice >= 0.98)) problems.push(`D6 ${config.strategy}: Dice ${dice.toFixed(4)} < 0.98`)
   })
-  return { roi: res.roi && { ...res.roi, grid: undefined }, results: summary }
+  return { roi: res.roi && { ...res.roi, grid: undefined }, results: summary, brush: res.brush }
 }
 
 // PT units a route reports: cornerstone's dynamic volume scaling; NiiVue's
