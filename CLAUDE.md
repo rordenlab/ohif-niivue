@@ -40,6 +40,7 @@ Break-fast (plan **Test cadence**): while working, only unit tests + typecheck o
 
 - Restart the dev server after any config edit or repack.
 - repack stamps a unique version into each tarball (`<ver>-rig.<sha>.<time>`), so rspack's cache and pnpm see changed packages without a cold compile; `COLD=1 sh scripts/repack.sh` wipes the cache. `quick.sh` (same version) still clears it.
+- 4D (M7) evidence: `node e2e/dynamic.mjs`.
 - `repack.sh` packs committed HEAD only (refuses dirty tree). Tarballs, never symlinks.
 - `serve.mjs` loads the manifest at start: restart it after mirroring.
 - Topics editing the same lines of nv-ohif `NiivueViewport.tsx` conflict on merge into integration. Put new work in separate files; keep viewport edits to small hooks.

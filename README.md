@@ -4,9 +4,13 @@ Local rig for evaluating NiiVue (`@niivue/nv-ohif`) as an OHIF viewport. It runs
 
 ## State (2026-11-17)
 
-M0 accepted; M1-M6 in progress; M7-M11 not started (details: `plan-niivue4ohif.md` Status, Sign-off queue R1-R20).
+M0 accepted; M1-M7 in progress; M8-M11 not started (details: `plan-niivue4ohif.md` Status, Sign-off queue R1-R20).
 
-Upstream PRs on niivue/mono, stacked: #811/#812 (R2/R3), #814-#820 (R5-R11), #824-#844 (R12-R20); all open. Sign-off: R14 (#834/#835 core history API) **signed off** 2026-11-17; R15 (cancel-in-progress, same PRs) **not signed off** (three issues reproduce). R16-R20 (#836-#844: slides, SEG panel, RTSTRUCT, TMTV, SEG/RT hydrate) pushed, review pending. dcm2niix: R4, R10 pushed to `development`.
+Upstream PRs on niivue/mono, stacked: #811/#812 (R2/R3), #814-#820 (R5-R11), #824-#844 (R12-R20); all open. Sign-off: R14 (#834/#835 core history API) **signed off** 2026-11-17; R15 (cancel-in-progress, same PRs) **signed off** 2026-11-17. R16-R20 (#836-#844: slides, SEG panel, RTSTRUCT, TMTV, SEG/RT hydrate) pushed, review pending. dcm2niix: R4, R10 pushed to `development`. Stack roots #824/#825 conflict with main, #827 with #824: to be merged (not rebased).
+
+M7 (4D) bundle merged locally into mono `ohif/integration` (b59298d5, fixes in progress); not pushed, gate pending Chris's sign-off. Evidence: `node e2e/dynamic.mjs`.
+
+Cadence is break-fast (plan **Test cadence**): unit tests + typecheck while working; repack, `sh e2e/batch.sh`, full `e2e/specs.sh` (`SPECS_WORKERS`, default 2) and pushes only at a signed-off gate.
 
 ## Prerequisites
 
@@ -46,7 +50,7 @@ Demo URL pairs (UIDs from `scripts/studies.json`; D5 reuses D3's study). Prefix 
 
 Inner loop: `sh scripts/quick.sh [pkgs]` builds the mono working tree and copies the output over the installed packages (no pack). Sign-off evidence still needs `repack.sh`.
 
-Why: OHIF consumes packed tarballs, not symlinks (bundled duplicates break floating-ui). Each pack gets a fresh `+<sha>` name so pnpm reinstalls, and repack clears the rspack cache, which trusts package versions (unchanged by a repack). The dev server must restart to pick up either.
+Why: OHIF consumes packed tarballs, not symlinks (bundled duplicates break floating-ui). Each pack gets a unique version (`<ver>-rig.<sha>.<time>`), so pnpm reinstalls and the rspack cache sees the change without a cold compile (`COLD=1` wipes it). The dev server must restart to pick up either.
 
 ## Testing
 
