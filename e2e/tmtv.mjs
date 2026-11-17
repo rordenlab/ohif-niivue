@@ -53,11 +53,14 @@ async function stages(route, prefix) {
           panes: panes.map(p => {
             const r = p.getBoundingClientRect()
             const w = box.x1 - box.x0, h = box.y1 - box.y0
+            // Overlays (series label) sit beside cornerstone's element: read the pane's own grid cell.
+            let cellEl = p
+            while (cellEl.parentElement?.querySelectorAll('[data-viewportid]').length === 1) cellEl = cellEl.parentElement
             return {
               id: p.dataset.viewportid,
               cell: [cell((r.left - box.x0) / w), cell((r.top - box.y0) / h), cell(r.width / w), cell(r.height / h)].join(','),
-              series: /PET AC|PET NAC|CT IMAGES/.exec(p.innerText)?.[0] ?? '',
-              loaded: p.querySelector('[data-loaded]')?.getAttribute('data-loaded') ?? null,
+              series: /PET AC|PET NAC|CT IMAGES/.exec(cellEl.innerText)?.[0] ?? '',
+              loaded: p.dataset.loaded ?? null,
             }
           }).sort((a, b) => a.id.localeCompare(b.id)),
         }
