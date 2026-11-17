@@ -32,6 +32,7 @@ node scripts/import.mjs <dicom dir>           # local study into the store (e.g.
 ## Gotchas (hard-won)
 
 - Restart the dev server after any config edit or repack.
+- `quick.sh` then `repack.sh` at the same SHA keeps the quick copy (pnpm reuses the same-named tarball): delete `viewers/node_modules/@niivue/nv-ohif` and rerun setup.
 - rspack cache `viewers/platform/app/src/node_modules/.cache/rspack` trusts package versions; a repack keeps the version, so `repack.sh` clears it. Clear it manually if you bypass repack.
 - `repack.sh` packs committed HEAD only (refuses dirty tree). Tarballs, never symlinks.
 - `serve.mjs` loads the manifest at start: restart it after mirroring.

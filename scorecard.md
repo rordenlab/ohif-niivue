@@ -102,7 +102,7 @@ cornerstone `/viewer`: 95 pass, 3 fail (DicomTagBrowser: `Layout`/`MoreTools` bu
 
 | ID | Tier | Action → expected | M | State | Evidence | Blocker/approval |
 |---|---|---|---|---|---|---|
-| D1-01 | C | Opening SEG prompts hydrate; accept → 43 segments overlaid on MR | M4 | in progress | 43 segments shown over the MR as a NiiVue drawing (fill 0.5, rim 1). No hydrate prompt: the SEG loads directly when hung. | e2e/out/nv-D1-seg-verify.png |
+| D1-01 | C | Opening SEG prompts hydrate; accept → 43 segments overlaid on MR | M4 | pass | Hung SEG previews as a drawing with OHIF's hydrate prompt and LOAD badge; Yes runs hydrateSecondaryDisplaySet: pane hangs the MR, 43 segments in the panel, drawing kept and shown in MPR panes. Overlay menu adds it unhydrated. OHIF's 6 SEG hydration/overlay specs pass on niivue-viewer (nv-ohif +5fd48db0). | specs-results-niivue-viewer/SEG*/, MPRThenSEG*/ |
 | D1-02 | C | Geometry: label voxels align to referenced MR SOP instances (numeric check) | M4 | pass | Lossless placement within 5.6e-4 of 1e-3 voxel tolerance; all 17 L/R pairs on the correct side; per-label voxel counts match seg.nii (905,976). | audit_response.md round 9 |
 | D1-03 | C | Overlapping segments preserved (no silent exclusive merge) | M4 | pass | No silent merge: dcm2niix refuses an overlapping BINARY SEG with a message (D1 has 0 overlaps). Showing overlaps is not supported (label volume). | dcm2niix tools/test_seg.py |
 | D1-04 | C | Panel: segment visibility toggle; segmentation visibility toggle | M4 | pass | OHIF's segmentation panel lists the 43 segments for the NiiVue pane; segment and segmentation visibility reach the drawing. | e2e/out/nv-D1-segpanel-*.png |
@@ -167,7 +167,7 @@ cornerstone `/viewer`: 95 pass, 3 fail (DicomTagBrowser: `Layout`/`MoreTools` bu
 
 | ID | Tier | Action → expected | M | State | Evidence | Blocker/approval |
 |---|---|---|---|---|---|---|
-| D4-01 | C | RT hydrate prompt; accept → ROIs overlaid on CT | M5 | in progress | RTSTRUCT routes to the NiiVue pane and shows as a drawing over the CT (31 ROIs). No hydrate prompt yet (as D1-01). | e2e/out/nv-D4-rt*.png |
+| D4-01 | C | RT hydrate prompt; accept → ROIs overlaid on CT | M5 | pass | As D1-01 for RTSTRUCT (31 ROIs over the CT). OHIF's 5 RT hydration/overlay specs pass on niivue-viewer (nv-ohif +5fd48db0); RTHydration2's zoom step targets cornerstone, so zoom preservation is not exercised. | specs-results-niivue-viewer/RT*/, MPRThenRT*/ |
 | D4-02 | C | Rasterization: contour alignment, holes, slice placement numerically verified; loss recorded | M5 | pass | Rasterized even-odd on the CT grid: contours on CT slices (residual 0 voxels); area error vs hole-aware polygon area <=1.37% (lenses, chiasm), <0.4% elsewhere; L/R correct. Loss recorded: one label per voxel, so covered ROIs (Brain under optBRAIN, GTV/PTV totals) show when the covering ROI is hidden. Fill 34 ms, refill 4 ms. | e2e/out/nv-D4-rt-raster-check.txt |
 | D4-03 | C | ROI list with colours; visibility; jump | M5 | pass | OHIF's segmentation panel lists the ROIs with colours; visibility and jump (Lens - Lt) reach the drawing. | e2e/out/nv-D4-rt*.png |
 | D4-04 | C | Fill / outline display (outline ≈ contour look) | M5 | pass | Fill / Outline display via the panel (outline width not mapped). | e2e/out/nv-D4-rt*.png |

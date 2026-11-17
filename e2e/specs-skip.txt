@@ -1,18 +1,6 @@
 # OHIF specs the full NiiVue run skips until their milestone (file names;
 # '#' comments). Remove a group when its milestone starts. The cornerstone
 # route always runs everything.
-# M4/M5: SEG and RT hydration / overlay launched with MPR
-MPRThenRTOverlayNoHydration.spec.ts
-MPRThenSEGOverlayNoHydration.spec.ts
-RTDataOverlayNoHydrationThenMPR.spec.ts
-RTHydration2.spec.ts
-RTHydrationFromMPR.spec.ts
-RTHydrationThenMPR.spec.ts
-RTNoHydrationThenMPR.spec.ts
-SEGDataOverlayNoHydrationThenMPR.spec.ts
-SEGHydrationFromMPR.spec.ts
-SEGHydrationThenMPR.spec.ts
-SEGNoHydrationThenMPR.spec.ts
 # M8: segmentation editing and contour segmentation
 BSplineContourSegmentation.spec.ts
 CatmullRomSplineContourSegmentation.spec.ts
