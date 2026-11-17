@@ -310,3 +310,16 @@ Pushed on Chris's go: niivue/mono#834 (core, on #827), #835 (nv-ohif, on #828).
 | C2 | (Chris, at integration 5fd48db0) P2 renaming a measurement where localizer planes intersect changes its source image | **Fixed** (= #5) | Same rule: the row's own frame wins over the shown output while its output still contains the shape (coplanar or on the intersection line). |
 
 No core public API change (no codegen). Pushed: #834 `feat/annotation-history` b40b5901, #836 `feat/slide-annotations` ed6295be, #835 `feat/nv-ohif-undo` 05d1bd1b, #837 423cca56, #838 8707e68b, #839 abac84bc, #842 dc76ba19, #844 88c0e475 (merges, no rebase). Integration: local `ohif/r15-round19` 43a4c2fc = `ohif/integration` 5fd48db0 + d0317871 (close-click uses the clicked tile; was missing) + the core and nv-ohif fixes; not merged. Core 2924 pass, nv-ohif 392 pass there; tsc passes and biome reports no errors on every branch. Known limit: a `jumpToImage` queued behind a load shows its output centred, not on slice k (matters only when the main output is multi-slice). Not in the stack: `feat/angle-tools` 320f51bf (#827) is not yet merged into #834.
+
+# Round 20 — bundle b59298d5 (2026-11-17)
+
+R15: signed off (round-19 corrections verified). Review: external audit_temp.md (bundle b59298d5) + Chris's two P2s (same findings).
+
+| # | Finding | Decision | Resolution |
+|---|---|---|---|
+| 1 | P2 camera sync copies relative zoom/pan, not physical scale (D2 CT 30.30 mm vs PET 22.4 mm at zoom 2, centres differ) | **Fixed** (nv-ohif `ohif/bundle-fixes` be68ccbd, integration 3fe219fc) | `copyCamera` carries the world centre and mm per screen px through each pane's laid-out 2D tile. Regression `preclinical-4d groups…` asserts equal world windows (width + centre) for D2-like CT/PET tiles on unequal panes (core `tileVisibleWindowMM`); went red with the fix removed. Limits: a pane not yet laid out gets a verbatim copy (the repro's stubbed-layout path); only axial tested. Browser gate to confirm. |
+| 2 | P2 paused late-pane catch-up leaves the 4D panel stale; Next moves backward | **Fixed** (same commit) | Core `frameChange` notifies the panel's frame subscribers, so catch-up updates the readout. Regression `late-pane catch-up updates the frame readout` (real NiiVue, paused 2/3, fusion joins, Next -> 3); went red with the fix removed. |
+| 3 | Pane teardown removes native OHIF measurement rows (JumpToMeasurementMPR) | **Deferred** (as before) | Predates the bundle; needs keeping rows on unmount + Bidirectional re-import, with a browser check. |
+| 4 | PT windowing excludes fusion's PT layer; CT reaches fusion's CT | **Keep** | Matches OHIF's default4D protocol (parity). |
+
+Refactor review applied in the same commit: frames4D reads the image once (frames are views into one buffer), Cine types shared, `paneFrames` returns its source, exact `slabThickness === 'fullVolume'`, no defensive `hydratedOrder.delete`; pruned the rAF-scheduling `joinFrames` test, `isMip` test moved to hangingOptions. Not applied: outputStack queue simplification (R15 code, signed off), dynamicPanel Stepper (cornerstone UI parity). nv-ohif 397 pass, tsc/biome clean. No repack/browser run (break-fast); the gate is pending Chris's sign-off.
