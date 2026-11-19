@@ -119,6 +119,44 @@ try {
   })
   const undone = len.undone
 
+  // Slide Bidirectional (cornerstone's): a drag draws the long axis, the short
+  // axis follows; dragging a long end changes the length; undo restores it.
+  const pickTool = async id => {
+    await page.keyboard.press('Escape')
+    if (!(await cy(id).isVisible())) await cy('MeasurementTools-split-button-secondary').click()
+    const disabled = (await cy(id).getAttribute('aria-disabled')) === 'true'
+    await cy(id).click()
+    await page.waitForTimeout(400)
+    return disabled
+  }
+  // Left half: the tracking prompt and panels open on the right.
+  const pane = await page.locator('[data-viewportid]').first().boundingBox()
+  const in2 = (fx, fy) => [pane.x + pane.width * fx, pane.y + pane.height * fy]
+  const bidiDisabled = await pickTool('Bidirectional')
+  const [b0, b1] = [in2(0.15, 0.3), in2(0.35, 0.35)]
+  const bidi = await editCycle('Bidirectional', [b0, b1], [(b0[0] + b1[0]) / 2, (b0[1] + b1[1]) / 2], b1, [b1[0] + 80, b1[1] + 30])
+  const width = r => Number(r?.[0]?.width)
+  row('D7-03-bidirectional', !bidiDisabled && [bidi.drawn, bidi.edited, bidi.undone].every(r => r.length === 1) && bidi.drawn[0]?.toolName === 'Bidirectional' && length(bidi.drawn) > 0 && width(bidi.drawn) > 0 && length(bidi.edited) > length(bidi.drawn) && length(bidi.undone) === length(bidi.drawn), {
+    disabled: bidiDisabled, drawn: bidi.drawn[0], edited: bidi.edited[0], undone: bidi.undone[0],
+  })
+
+  // Slide ArrowAnnotate: a drag draws the arrow, OHIF's text dialog labels it.
+  const arrowDisabled = await pickTool('ArrowAnnotate')
+  const n0 = (await rows()).length
+  await drag(in2(0.15, 0.6), in2(0.3, 0.68))
+  const input = cy('dialog-input')
+  const asked = await input.isVisible({ timeout: 5000 }).catch(() => false)
+  if (asked) {
+    await input.fill('e2e arrow')
+    await cy('input-dialog-save-button').click()
+    await page.waitForTimeout(800)
+  }
+  const arrow = (await rows()).slice(n0)
+  row('D7-03-arrow', !arrowDisabled && asked && arrow.length === 1 && arrow[0]?.toolName === 'ArrowAnnotate' && arrow[0]?.label === 'e2e arrow', {
+    disabled: arrowDisabled, asked, rows: arrow,
+  })
+  await page.screenshot({ path: `${out}nv-D7-slide-bidi-arrow.png` })
+
   // D7-04
   if (!(await page.locator('[data-cy=trackedMeasurements-panel]').last().isVisible())) await cy('trackedMeasurements-btn').click()
   await page.waitForTimeout(800)
@@ -156,6 +194,7 @@ try {
     }
   }
   row('D7-04', stored.length === 1 && detail.sopClass === COMPREHENSIVE_3D_SR && detail.srLengthUm > 0 && Math.abs(detail.srLengthUm / detail.rowLength - 1) <= 0.01 && detail.rowUnit === 'µm', detail)
+
 } catch (e) {
   row('error', false, e.message.split('\n').slice(0, 4).join(' | '))
 } finally {

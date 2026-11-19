@@ -310,10 +310,13 @@ function compareTmtvCsv(what, cs, nv) {
     if (numeric ? !within(Number(y), Number(x), 0.02) : x !== y) problems.push(`${what}: ${k} nv ${y} vs cs ${x}`)
   }
   for (const k of ['Patient ID', 'Study Date']) if (a.pick(k)?.join() !== b.pick(k)?.join()) problems.push(`${what}: '${k}' line nv ${b.pick(k)} vs cs ${a.pick(k)}`)
+  // Declared (mono 186480b7): NiiVue's total TLG is mL x SUV, as both panels;
+  // cornerstone's CSV sums mm3 x SUV, 1000x its own panel total.
+  const scale = { 'Total Lesion Glycolysis': 1000 }
   for (const k of ['Total Metabolic Tumor Volume', 'Total Lesion Glycolysis']) {
     const [x, y] = [a.pick(k), b.pick(k)]
     out.values[k] = [x?.[2], y?.[2]]
-    if (!x || !y || x[1] !== y[1] || !within(Number(y[2]), Number(x[2]), 0.02)) problems.push(`${what}: '${k}' nv ${y} vs cs ${x}`)
+    if (!x || !y || x[1] !== y[1] || !within(Number(y[2]) * (scale[k] ?? 1), Number(x[2]), 0.02)) problems.push(`${what}: '${k}' nv ${y} vs cs ${x}`)
   }
   return out
 }
@@ -801,7 +804,7 @@ async function d6save() {
     for (const s of out.stored) {
       const { browser, page } = await open('niivue-viewer', uid, PORT)
       const errors = []
-      page.on('console', m => m.type() === 'error' && !/status of 403/.test(m.text()) && errors.push(m.text().slice(0, 300)))
+      page.on('console', m => ((m.type() === 'error' && !/status of 403/.test(m.text())) || /loadDrawing/.test(m.text())) && errors.push(m.text().slice(0, 300)))
       try {
         const thumb = page.locator('[data-cy="study-browser-thumbnail-no-image"]').filter({ hasText: s.description }).filter({ has: page.locator('[data-cy="series-modality-label"]').getByText(s.modality, { exact: true }) })
         if (!(await until(page, async () => (await thumb.count()) > 0, 300000, `D6-12 reload ${s.modality}: thumbnail`))) {
@@ -831,7 +834,8 @@ async function d6save() {
     }
   } finally {
     server.kill()
-    rmSync(stowDir, { recursive: true, force: true })
+    if (process.env.KEEP_STOW) console.error(`stow kept: ${stowDir}`)
+    else rmSync(stowDir, { recursive: true, force: true })
   }
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
   const pass = ['SEG', 'RTSTRUCT'].every(m => {

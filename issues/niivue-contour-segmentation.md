@@ -15,3 +15,14 @@ A contour (polyline set) layer per segment, editable with the existing annotatio
 
 **Evidence**
 e2e/out/specs-niivue-viewer.log; scorecard C30, C31, D1-21..23.
+
+
+**Design for D1-21 (2026-11-19, awaiting Chris):**
+1. Ownership: a contour segment is the vector annotations with `group` = OHIF segmentationId and `label` = segment index (fields core already has; `activeGroup`/`activeLabel` set new shapes). Core already unions same label+group and cuts a different label, which matches labelmap semantics.
+2. Core change (the one API decision): `mergesOverlaps` is global, and nv-ohif must keep it off for measurements. Proposal: merging and cutting act only within the new annotation's group, plus `annotationMergedGroups: string[] | null` (null = every group eligible). This intentionally changes the default: today a new shape can cut annotations of another group; afterwards union and difference stay inside one group. nv-ohif turns merging on for its contour segmentation groups only; measurements (group `default`) never merge.
+2a. Locks must hold against indirect edits: drawing an unlocked segment over a locked one must not cut the locked geometry (mergeAnnotations cuts other labels with no lock filter today), not only block selecting or editing it. (External audit 2026-11-19.)
+3. Tools: OHIF's PlanarFreehandContourSegmentation, SplineContourSegmentation and LivewireContourSegmentation map to NiiVue's freehand, spline and livewire with the active segment's group and label. Interpolation off.
+4. Panel: nv-ohif registers a cornerstone segmentation with a Contour representation (as segPanel does for Labelmap) and mirrors segment add, rename, colour, visibility, lock and delete onto the annotations; contour panel restored in /niivue-viewer.
+5. Rasterize only on demand: statistics and DICOM SEG export fill each slice by point-in-polygon on the base grid (as ROI stats already sample). RTSTRUCT export writes the contours as they are. Nothing rasterizes while drawing. Benchmark the SEG fill.
+6. RTSTRUCT load stays a labelmap (dcm2niix's exact raster); loading as editable contours is a follow-up.
+7. Out of scope: Sculptor (D1-22), logical/smooth/simplify ops (D1-23), contour interpolation.
