@@ -38,6 +38,9 @@ window.config = {
   //   default: './customizations/',                       // ?customization=tools/ctPresets
   //   '/remote/': 'https://cdn.example.com/ohif-custom/', // ?customization=/remote/siteA
   // },
+  // The rig serves OHIF's bundled customizations only: seg.mjs compares the NiiVue
+  // viewer with /viewer?customization=segmentation/segmentationEditing.
+  customizationUrlPrefixes: { default: './customizations/' },
   // ----------------------------------------------------------------------------
 
   // --- Native ("next") Generic Viewport --------------------------------------

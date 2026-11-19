@@ -15,7 +15,7 @@ async function run(route, prefix, read) {
   const browser = await chromium.launch()
   const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } })
   await page.addInitScript(() => localStorage.setItem('shownTours', JSON.stringify(['basicViewerTour'])))
-  await page.goto(`http://localhost:3000/${route}?StudyInstanceUIDs=${uid}`)
+  await page.goto(`${process.env.RIG_URL ?? 'http://localhost:3000'}/${route}?StudyInstanceUIDs=${uid}`)
   await page.waitForLoadState('networkidle', { timeout: 180000 }).catch(() => {})
   await page.waitForTimeout(WAIT)
   await page.locator('[data-cy="petSUV-btn"]').click()

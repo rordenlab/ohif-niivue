@@ -20,6 +20,6 @@ export default defineConfig({
   globalTimeout: 3_600_000,
   outputDir: `../e2e/out/specs-results-${mode}`,
   reporter: [['json', { outputFile: `../e2e/out/specs-${mode}.json` }], ['line']],
-  use: { ...base.use, baseURL: 'http://localhost:3000', video: 'off', trace: 'off' },
+  use: { ...base.use, baseURL: process.env.RIG_URL ?? 'http://localhost:3000', video: 'off', trace: 'off' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], deviceScaleFactor: 1 } }],
 })

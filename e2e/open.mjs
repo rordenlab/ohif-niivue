@@ -73,7 +73,7 @@ async function runActions(spec) {
   }
 }
 
-await page.goto('http://localhost:3000' + path)
+await page.goto((process.env.RIG_URL ?? 'http://localhost:3000') + path)
 await settle()
 if (process.env.SERIES) {
   await page.getByText(process.env.SERIES, { exact: true }).first().dblclick()

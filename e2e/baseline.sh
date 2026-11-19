@@ -1,5 +1,5 @@
 #!/bin/sh
-# M0 baseline: every reference URL and its NiiVue counterpart (16 URLs).
+# M0 baseline: every reference URL and its NiiVue counterpart (15 URLs).
 # Results -> e2e/out/baseline.jsonl. Exits 1 if any case has no result or a
 # problem other than its declared KNOWN pattern. env J: parallel browsers (4);
 # the 4D study (D2) runs alone afterwards, as it times out under load.
@@ -26,13 +26,12 @@ run cs-D5 "/viewer?StudyInstanceUIDs=$D3&hangingprotocolId=mprAnd3DVolumeViewpor
 run cs-D6 "/tmtv?StudyInstanceUIDs=$D6"
 run cs-D7 "/microscopy?StudyInstanceUIDs=$D7"
 run nv-D1 "/niivue-viewer?StudyInstanceUIDs=$D1"
-run nv-D1-seg "/niivue-segmentation?StudyInstanceUIDs=$D1"
 run nv-D2 "/niivue-dynamic?StudyInstanceUIDs=$D2"
 run nv-D3 "/niivue-viewer?StudyInstanceUIDs=$D3"
 run nv-D4 "/niivue-viewer?StudyInstanceUIDs=$D4"
 run nv-D5 "/niivue-viewer?StudyInstanceUIDs=$D3&hangingprotocolId=mprAnd3DVolumeViewport"
 run nv-D6 "/niivue-tmtv?StudyInstanceUIDs=$D6"
-run nv-D7 "/niivue-microscopy?StudyInstanceUIDs=$D7"
+run nv-D7 "/niivue-viewer?StudyInstanceUIDs=$D7"
 wait
 for c in $LATER; do WAIT=${WAIT:-12000} node e2e/open.mjs "${c%%|*}" "${c#*|}" > "e2e/out/baseline.d/${c%%|*}.json"; done
 cat e2e/out/baseline.d/*.json >> e2e/out/baseline.jsonl

@@ -37,6 +37,13 @@ if [ -n "$PKGS" ]; then
   rmdir "$TMP"
   echo "packed $PKGS @ $SHA"
 fi
+# Keep only the newest tarball per package: setup installs the newest (patch-viewers).
+node -e "
+const fs=require('fs'),d=process.argv[1],seen=new Set()
+for (const f of fs.readdirSync(d).filter(f=>f.endsWith('.tgz')).sort((a,b)=>fs.statSync(d+b).mtimeMs-fs.statSync(d+a).mtimeMs)) {
+  const pkg=f.replace(/-\\d+\\.\\d+\\.\\d+.*/,'')
+  if (seen.has(pkg)) fs.unlinkSync(d+f); else seen.add(pkg)
+}" "$RIG/tarballs/"
 # No rspack cache wipe: the packed version is unique (COLD=1 forces a cold compile).
 [ -z "$COLD" ] || rm -rf "$RIG/viewers/platform/app/src/node_modules/.cache/rspack"
 [ -n "$NO_SETUP" ] || sh "$RIG/scripts/setup.sh"

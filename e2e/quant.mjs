@@ -8,8 +8,12 @@
 // range threshold) gives a time-activity curve whose per-frame mean is within
 // 1% of OHIF's ROI Stats CSV Mean row, once both routes report the same PT
 // units (D2-09/11). Cornerstone runs OHIF's own commands; NiiVue nv-ohif's.
-// Prints JSON; exit 1 on any miss.  node e2e/quant.mjs [d6|d2]
-import { readFileSync } from 'node:fs'
+// D6-12 (d6save): TMTV panel SEG/RTSS saves, private server, reload counts.
+// Prints JSON; exit 1 on any miss.  node e2e/quant.mjs [d6|d2|d6save]
+import { spawn } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { createRequire } from 'node:module'
 const require = createRequire(new URL('../viewers/package.json', import.meta.url))
 const { chromium } = require('@playwright/test')
@@ -21,7 +25,7 @@ const D2_TIMEPOINTS = 40
 const OUT = new URL('out/', import.meta.url).pathname
 const problems = []
 
-async function open(route, uid) {
+async function open(route, uid, port) {
   const browser = await chromium.launch({ args: GPU })
   const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, acceptDownloads: true })
   await page.addInitScript(() => {
@@ -47,7 +51,9 @@ async function open(route, uid) {
   let frames = 0
   page.on('requestfinished', r => r.url().includes('/frames/') && frames++)
   page.on('pageerror', e => problems.push(`${route}: pageerror ${e.message.slice(0, 200)}`))
-  await page.goto(`http://localhost:3000/${route}?StudyInstanceUIDs=${uid}`)
+  // A private serve.mjs (d6save): the page's :5050 requests go there.
+  if (port) await page.route('http://localhost:5050/**', r => r.continue({ url: r.request().url().replace(':5050/', `:${port}/`) }))
+  await page.goto(`${process.env.RIG_URL ?? 'http://localhost:3000'}/${route}?StudyInstanceUIDs=${uid}`)
   return { browser, page, frames: () => frames }
 }
 // Name and text of the download `act` triggers.
@@ -728,9 +734,122 @@ async function d2() {
   return out
 }
 
+
+// D6-12: the TMTV panel's DICOM SEG / DICOM RTSS buttons after a threshold run
+// store to a private serve.mjs (temp stow dir, as seg.mjs); each stored series
+// references the PT series and, hydrated on /niivue-viewer, gives the
+// TMTV label's voxel counts exactly.
+async function d6save() {
+  const uid = studies.D6
+  const PORT = 5062 + Math.floor(Math.random() * 38) // Chrome blocks 5060/5061
+  const stowDir = mkdtempSync(join(tmpdir(), 'tmtv-stow-'))
+  const server = spawn('node', [new URL('../scripts/serve.mjs', import.meta.url).pathname, '--port', String(PORT)], { env: { ...process.env, NIIVUE4OHIF_STOW: stowDir }, stdio: ['ignore', 'pipe', 'inherit'] })
+  const base = `http://localhost:${PORT}/dicomweb/studies/${uid}`
+  const qido = async () => (await (await fetch(`${base}/series`)).json()).map(s => ({ uid: s['0020000E'].Value[0], modality: s['00080060']?.Value?.[0], description: s['0008103E']?.Value?.[0] }))
+  const tally = label => {
+    const n = {}
+    for (const v of label) if (v) n[v] = (n[v] ?? 0) + 1
+    return n
+  }
+  const out = {}
+  try {
+    await new Promise((ok, fail) => {
+      server.stdout.on('data', d => /DICOMweb/.test(d) && ok())
+      server.on('exit', c => fail(new Error(`serve.mjs exited ${c}`)))
+    })
+    const before = await qido()
+    {
+      const { browser, page } = await open('niivue-tmtv', uid, PORT)
+      try {
+        if (!(await until(page, () => nvLoaded(page), 300000, 'D6-12 panes'))) return out
+        await page.waitForTimeout(3000)
+        const run = await page.evaluate(async () => {
+          // ROI: 33x33 voxels x 10 slices at the PT grid centre; Max% 0.41 of its peak (never empty).
+          const nv = window.__nv('ptAXIAL')
+          const [, nx, ny, nz] = nv.volumes[0].dimsRAS
+          const c = [nx, ny, nz].map(n => Math.floor(n / 2))
+          const lps = v => {
+            const m = nv.vox2mm(v)
+            return [-m[0], -m[1], m[2]]
+          }
+          const z0 = lps([c[0], c[1], c[2] - 5])[2]
+          const points = [[-16, -16], [16, -16], [-16, 16], [16, 16]].map(([i, j]) => [...lps([c[0] + i, c[1] + j, c[2] - 5]).slice(0, 2), z0])
+          const roi = { points, startCoordinate: z0, endCoordinate: lps([c[0], c[1], c[2] + 5])[2] }
+          const cm = window.commandsManager
+          const r = await cm.runCommand('niivueROIThreshold', { strategy: 'roi_stat', weight: 0.41, segmentIndex: 1, roi })
+          const lm = await cm.runCommand('niivueGetLabelmap')
+          const m = window.services.hangingProtocolService.getMatchDetails().displaySetMatchDetails.get('ptDisplaySet')
+          const pt = window.services.displaySetService.getDisplaySetByUID(m.displaySetInstanceUID)
+          return { count: r?.count, label: window.__b64(lm.label), dims: [...lm.dims], ptSeries: pt.SeriesInstanceUID }
+        })
+        out.threshold = { count: run.count, dims: run.dims, ptSeries: run.ptSeries }
+        out.counts = tally(decode(run.label, Uint8Array))
+        await showPanel(page, 'tmtv', '[data-cy="niivue-tmtv-save-SEG"]')
+        for (const modality of ['SEG', 'RTSTRUCT']) {
+          await page.locator(`[data-cy="niivue-tmtv-save-${modality}"]`).click({ timeout: 10000 })
+          await until(page, async () => (await qido()).some(s => s.modality === modality && !before.some(b => b.uid === s.uid)), 60000, `D6-12 ${modality}: not in QIDO`)
+        }
+        out.toasts = await page.locator('[data-sonner-toast]').allInnerTexts()
+      } finally {
+        await browser.close()
+      }
+    }
+    out.stored = (await qido()).filter(s => !before.some(b => b.uid === s.uid))
+    for (const s of out.stored) s.referencesPT = (await (await fetch(`${base}/series/${s.uid}/metadata`)).text()).includes(out.threshold.ptSeries)
+    // Reload each on /niivue-viewer: hydrate, read the drawing.
+    out.reload = {}
+    for (const s of out.stored) {
+      const { browser, page } = await open('niivue-viewer', uid, PORT)
+      const errors = []
+      page.on('console', m => m.type() === 'error' && !/status of 403/.test(m.text()) && errors.push(m.text().slice(0, 300)))
+      try {
+        const thumb = page.locator('[data-cy="study-browser-thumbnail-no-image"]').filter({ hasText: s.description }).filter({ has: page.locator('[data-cy="series-modality-label"]').getByText(s.modality, { exact: true }) })
+        if (!(await until(page, async () => (await thumb.count()) > 0, 300000, `D6-12 reload ${s.modality}: thumbnail`))) {
+          await page.screenshot({ path: `${OUT}nv-D6-save-reload-${s.modality}.png` })
+          out.reload[s.modality] = { thumbnails: await page.locator('[data-cy="study-browser-thumbnail-no-image"]').allInnerTexts(), all: await page.locator('[data-cy^="study-browser-thumbnail"]').count() }
+          continue
+        }
+        await page.waitForTimeout(3000)
+        await thumb.first().dblclick()
+        await until(page, () => page.locator('[data-cy="yes-hydrate-btn"]').isVisible(), 60000, `D6-12 reload ${s.modality}: hydrate prompt`)
+        await page.locator('[data-cy="yes-hydrate-btn"]').click()
+        let d
+        const get = () => page.evaluate(async () => {
+          const r = await window.commandsManager.runCommand('niivueGetDrawing')
+          return r && { label: window.__b64(r.label), dims: [...r.dims] }
+        })
+        await until(page, async () => (d = await get()) && Object.keys(tally(decode(d.label, Uint8Array))).length > 0, 120000, `D6-12 reload ${s.modality}: drawing`)
+        await page.waitForTimeout(1500)
+        d = await get()
+        await page.screenshot({ path: `${OUT}nv-D6-save-reload-${s.modality}.png` })
+        // What the panes say (e.g. "The segmentation could not be shown.") and console errors.
+        const paneText = await page.locator('[data-viewportid]').allInnerTexts()
+        out.reload[s.modality] = { ...(d && { dims: d.dims, counts: tally(decode(d.label, Uint8Array)) }), paneNotes: [...new Set(paneText.join('\n').split('\n').filter(l => /segmentation|could not|error/i.test(l)))], consoleErrors: errors }
+      } finally {
+        await browser.close()
+      }
+    }
+  } finally {
+    server.kill()
+    rmSync(stowDir, { recursive: true, force: true })
+  }
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+  const pass = ['SEG', 'RTSTRUCT'].every(m => {
+    const s = out.stored?.find(x => x.modality === m)
+    const r = out.reload?.[m]
+    return s?.referencesPT && r && same(r.dims, out.threshold.dims) && same(r.counts, out.counts)
+  }) && out.stored.length === 2 && out.counts?.[1] > 0
+  console.log(JSON.stringify({ row: 'D6-12', pass, detail: out }))
+  if (!pass) problems.push('D6-12: stored SEG/RTSS do not reference PT or reload with different counts')
+  return out
+}
+
 const which = process.argv[2]
 const summary = {}
-if (which !== 'd2') summary.d6 = await d6()
-if (which !== 'd6') summary.d2 = await d2()
+if (which === 'd6save') summary.d6save = await d6save()
+else {
+  if (which !== 'd2') summary.d6 = await d6()
+  if (which !== 'd6') summary.d2 = await d2()
+}
 console.log(JSON.stringify({ ...summary, problems }, null, 1))
 process.exitCode = problems.length ? 1 : 0

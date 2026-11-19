@@ -23,8 +23,8 @@ node scripts/serve.mjs &                      # 127.0.0.1:5050, offline
 (cd viewers/platform/app && APP_CONFIG=config/niivue4ohif.js npx -y pnpm@12.8.1 run dev)  # :3000
 sh scripts/repack.sh [niivue nv-ohif ...]     # after a mono commit; then restart dev server
 sh scripts/quick.sh [nv-ohif ...]             # inner loop: working-tree build copied over install; not sign-off evidence
-sh e2e/batch.sh                               # gate: baseline (16 URLs, J=3 parallel) + tmtv + petsuv, concurrently
-sh e2e/baseline.sh                            # 16 URLs (J=4 parallel; D2 alone); exit 1 = missing result or problem outside its KNOWN pattern
+sh e2e/batch.sh                               # gate: baseline (15 URLs, J=3 parallel) + tmtv + petsuv, concurrently
+sh e2e/baseline.sh                            # 15 URLs (J=4 parallel; D2 alone); exit 1 = missing result or problem outside its KNOWN pattern
 WAIT=12000 SERIES='...' ACTIONS='...' node e2e/open.mjs <name> <path>
 node e2e/tmtv.mjs; node e2e/petsuv.mjs       # D6 stage + SUV checks, exit 1 on mismatch
 node e2e/sheet.mjs                            # e2e/out/index.html side-by-side
@@ -41,7 +41,7 @@ Break-fast (plan **Test cadence**): while working, only unit tests + typecheck o
 - Restart the dev server after any config edit or repack.
 - repack stamps a unique version into each tarball (`<ver>-rig.<sha>.<time>`), so rspack's cache and pnpm see changed packages without a cold compile; `COLD=1 sh scripts/repack.sh` wipes the cache. `quick.sh` (same version) still clears it.
 - 4D (M7) evidence: `node e2e/dynamic.mjs`.
-- `repack.sh` packs committed HEAD only (refuses dirty tree). Tarballs, never symlinks.
+- `repack.sh` packs committed HEAD only (refuses dirty tree) and prunes `tarballs/` to the newest per package. Tarballs, never symlinks.
 - `serve.mjs` loads the manifest at start: restart it after mirroring.
 - Topics editing the same lines of nv-ohif `NiivueViewport.tsx` conflict on merge into integration. Put new work in separate files; keep viewport edits to small hooks.
 - nv-ohif typechecks against niivue's built d.ts: build niivue after core API changes (`repack.sh niivue nv-ohif`).

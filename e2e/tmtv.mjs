@@ -27,7 +27,7 @@ async function stages(route, prefix) {
       return ctx
     }
   })
-  await page.goto(`http://localhost:3000/${route}?StudyInstanceUIDs=${uid}`)
+  await page.goto(`${process.env.RIG_URL ?? 'http://localhost:3000'}/${route}?StudyInstanceUIDs=${uid}`)
   await page.waitForLoadState('networkidle', { timeout: 120000 }).catch(() => {})
   const result = []
   for (let s = 0; s < STAGES; s++) {

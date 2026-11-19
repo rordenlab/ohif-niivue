@@ -122,7 +122,7 @@ async function run(route, prefix) {
     peak.rssMB = Math.max(peak.rssMB, await browserRss(bcdp).catch(() => 0))
   }, 500)
   const t0 = Date.now()
-  await page.goto(`http://localhost:3000/${route}?StudyInstanceUIDs=${uid}`)
+  await page.goto(`${process.env.RIG_URL ?? 'http://localhost:3000'}/${route}?StudyInstanceUIDs=${uid}`)
   // Loaded: cornerstone has every frame; NiiVue shows every pane (conversion included).
   const ready = async () =>
     prefix === 'cs' ? done >= FRAMES : (await panes(page)).every(p => p.loaded) && (await panes(page)).some(p => p.frames)

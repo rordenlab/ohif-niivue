@@ -32,13 +32,13 @@ Demo URL pairs (UIDs from `scripts/studies.json`; D5 reuses D3's study). Prefix 
 
 | Demo | Cornerstone | NiiVue |
 |---|---|---|
-| D1 SEG | `/viewer?StudyInstanceUIDs=$D1` (+ `/segmentation`) | `/niivue-viewer?...=$D1` (+ `/niivue-segmentation`) |
+| D1 SEG | `/viewer?StudyInstanceUIDs=$D1` (+ `/segmentation`; editing parity: `&customization=segmentation/segmentationEditing`) | `/niivue-viewer?...=$D1` (segmentation editing included) |
 | D2 4D | `/dynamic-volume?...=$D2` | `/niivue-dynamic?...=$D2` |
 | D3 tracking | `/viewer?...=$D3` | `/niivue-viewer?...=$D3` |
 | D4 RTSTRUCT | `/viewer?...=$D4` | `/niivue-viewer?...=$D4` |
 | D5 MPR+3D | `/viewer?...=$D3&hangingprotocolId=mprAnd3DVolumeViewport` | `/niivue-viewer?` same query |
 | D6 TMTV | `/tmtv?...=$D6` | `/niivue-tmtv?...=$D6` |
-| D7 microscopy | `/microscopy?...=$D7` | `/niivue-microscopy?...=$D7` |
+| D7 microscopy | `/microscopy?...=$D7` | `/niivue-viewer?...=$D7` |
 
 `node -p "require('./scripts/studies.json').D1"` prints a UID.
 
@@ -60,7 +60,7 @@ Why: OHIF consumes packed tarballs, not symlinks (bundled duplicates break float
 - `SERIES=<text>` double-click that thumbnail first.
 - `ACTIONS='click x y; drag x1 y1 x2 y2; wheel x y N; key K; shot NAME'` page-px steps; `shot` saves `<name>-<NAME>.png`.
 
-`sh e2e/baseline.sh` runs all 16 URLs (8 cs, 8 nv) -> `e2e/out/baseline.jsonl`, prints a summary and SHAs, exits 1 if any case has no result or a problem not matching its `KNOWN` pattern (only `cs-D2`: OHIF's own React `Fragment` warning; anything else on that route still fails).
+`sh e2e/baseline.sh` runs all 15 URLs (8 cs, 7 nv) -> `e2e/out/baseline.jsonl`, prints a summary and SHAs, exits 1 if any case has no result or a problem not matching its `KNOWN` pattern (only `cs-D2`: OHIF's own React `Fragment` warning; anything else on that route still fails).
 
 `e2e/specs.sh [viewer] [niivue-viewer]` runs OHIF's **own Playwright specs** (`viewers/tests`, only those whose study is mirrored, 40 today) against the rig in each mode, with screenshots recorded (`OHIF_SCREENSHOTS=record`) rather than compared to cornerstone's pixels; their functional and numeric assertions still run. Results: `e2e/out/specs-<mode>.json/.log`, screenshots in `e2e/out/specs-results-<mode>/`; exits 1 on any failing spec or missing report. A pass proves the actions and assertions ran, not pixel parity (review the screenshots). NiiVue routes skip specs listed in `e2e/specs-skip.txt` (milestones not started). Latest NiiVue full run 33/50 (R20, 2026-11-17); scorecard "OHIF spec oracle" has root causes. `SPECS="A.spec.ts B.spec.ts"` limits the run.
 
@@ -79,5 +79,5 @@ Why: OHIF consumes packed tarballs, not symlinks (bundled duplicates break float
 | `config/niivue4ohif.js` | OHIF app config (local data source, modes) |
 | `e2e/` | Playwright harness; output in `e2e/out/` |
 | `data/` | mirror (`www/`, `manifest.jsonl`), logs, `rig-versions.txt`: Viewers SHA, mono source SHA, **installed** tarballs + sha1 (gitignored). `NIIVUE4OHIF_DATA=<dir>` points the mirror/server at another store (cold-cache tests) |
-| `tarballs/` | packed mono packages (generated) |
+| `tarballs/` | packed mono packages (generated; repack keeps the newest per package) |
 | `viewers/` | generated Viewers worktree (gitignored) |
