@@ -18,13 +18,22 @@
 // your own DICOMweb server. For a fully-featured setup with every data source
 // and customization loading enabled, see config/dev.js (local development) and
 // config/netlify.js (the public demo deploy).
+//
+// Rig departures from that default: `?customization=` loads OHIF's bundled
+// files (prefix `./customizations/`, for seg.mjs's reference route); a second,
+// fixed, read-only source `idc` (IDC's public DICOMweb proxy, opt-in per URL,
+// quota'd: interactive use only); and the `/datasources` page listing both.
+const IDC_PROXY =
+  'https://proxy.imaging.datacommons.cancer.gov/current/viewer-only-no-downloads-see-tinyurl-dot-com-slash-3j3d9jyp/dicomWeb'
+
 window.config = {
   name: 'niivue4ohif',
   routerBasename: null,
   // whiteLabeling: {},
   extensions: [],
   modes: [],
-  customizationService: {},
+  // /datasources: a page listing the data sources (local mirror, IDC).
+  customizationService: ['@ohif/extension-default.customizationModule.datasources'],
 
   // --- URL-driven customizations (?customization=) ----------------------------
   // OFF by default. To allow loading customization data files from the URL, set
@@ -113,6 +122,34 @@ window.config = {
           transform: url => url.replace('/pixeldata.mp4', '/rendered'),
         },
         omitQuotationForMultipartRequest: true,
+      },
+    },
+
+    {
+      // Imaging Data Commons' public DICOMweb proxy, as IDC's own OHIF
+      // (viewer.imaging.datacommons.cancer.gov/v3/app-config.js). Opt in per
+      // URL: ?datasources=idc (study list, or with ?StudyInstanceUIDs= on a
+      // route). Online, interactive use only: the proxy is quota'd
+      // ("viewer-only, no downloads"); bulk data belongs on IDC's S3 buckets.
+      namespace: '@ohif/extension-default.dataSourcesModule.dicomweb',
+      sourceName: 'idc',
+      configuration: {
+        friendlyName: 'Imaging Data Commons (DICOMweb proxy)',
+        name: 'idc',
+        wadoUriRoot: IDC_PROXY,
+        qidoRoot: IDC_PROXY,
+        wadoRoot: IDC_PROXY,
+        qidoSupportsIncludeField: false,
+        supportsReject: false,
+        imageRendering: 'wadors',
+        thumbnailRendering: 'wadors',
+        enableStudyLazyLoad: true,
+        supportsFuzzyMatching: false,
+        supportsWildcard: false,
+        staticWado: true,
+        singlepart: 'bulkdata,video',
+        omitQuotationForMultipartRequest: true,
+        bulkDataURI: { enabled: false },
       },
     },
 

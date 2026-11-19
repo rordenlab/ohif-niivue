@@ -81,3 +81,10 @@ Why: OHIF consumes packed tarballs, not symlinks (bundled duplicates break float
 | `data/` | mirror (`www/`, `manifest.jsonl`), logs, `rig-versions.txt`: Viewers SHA, mono source SHA, **installed** tarballs + sha1 (gitignored). `NIIVUE4OHIF_DATA=<dir>` points the mirror/server at another store (cold-cache tests) |
 | `tarballs/` | packed mono packages (generated; repack keeps the newest per package) |
 | `viewers/` | generated Viewers worktree (gitignored) |
+
+## Imaging Data Commons (online)
+
+`config/niivue4ohif.js` also defines data source `idc` (IDC's public DICOMweb proxy, IDC's own OHIF settings). The offline mirror stays the default.
+- Pick a server at `http://localhost:3100/datasources` (OHIF's data source page), or go straight to the study list: `http://localhost:3100/?datasources=idc`; open a study from the row's "..." menu (Launch Workflow -> NiiVue Viewer). The proxy returns no modalities or instance counts, so those columns are empty/NaN.
+- A study directly: `http://localhost:3100/niivue-viewer/idc?StudyInstanceUIDs=<uid>` (a viewer route takes the source from the path). Examples: CT + TotalSegmentator SEG `1.2.840.113654.2.55.187766322555605983451267194286230980878`; H&E slide `2.25.11321499043287739942958746184768363349`.
+- nv-ohif fetches IDC volume and SEG series from IDC's public S3 (SQL index lookup); slides tile over the proxy. The proxy is quota'd: interactive use only.
