@@ -1,0 +1,13 @@
+# OHIF specs the full NiiVue run skips until their milestone (file names;
+# '#' comments). Remove a group when its milestone starts. The cornerstone
+# route always runs everything.
+# M8: segmentation editing and contour segmentation
+BSplineContourSegmentation.spec.ts
+CatmullRomSplineContourSegmentation.spec.ts
+ContourSegmentationFillOutlineOpacity.spec.ts
+FreehandContourSegmentation.spec.ts
+LinearSplineContourSegmentation.spec.ts
+LivewireContourSegmentation.spec.ts
+ManuallyDrawnSegmentation.spec.ts
+SEGDrawingToolsResizing.spec.ts
+SplineContourSegmentation.spec.ts

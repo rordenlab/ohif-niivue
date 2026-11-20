@@ -11,12 +11,15 @@ export default defineConfig({
   globalSetup: undefined,
   webServer: undefined,
   fullyParallel: false,
-  workers: 1,
+  // Spec files run in parallel; within a file, in order. More than ~3 contends for WebGL and the local DICOMweb server.
+  workers: Number(process.env.SPECS_WORKERS ?? 2),
   retries: 0,
+  // The base stops at 10 failures under CI; the oracle needs every spec's result.
+  maxFailures: 0,
   timeout: 180_000,
   globalTimeout: 3_600_000,
   outputDir: `../e2e/out/specs-results-${mode}`,
   reporter: [['json', { outputFile: `../e2e/out/specs-${mode}.json` }], ['line']],
-  use: { ...base.use, baseURL: 'http://localhost:3000', video: 'off', trace: 'off' },
+  use: { ...base.use, baseURL: process.env.RIG_URL ?? 'http://localhost:3000', video: 'off', trace: 'off' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], deviceScaleFactor: 1 } }],
 })

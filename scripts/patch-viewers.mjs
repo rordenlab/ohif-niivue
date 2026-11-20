@@ -1,24 +1,20 @@
-// Idempotently wire rig modes + packed NiiVue tarballs into the viewers/ worktree.
-import { cpSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+// Idempotently wire packed NiiVue tarballs and nv-ohif's modes into the viewers/ worktree.
+import { cpSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
+import { nvPluginConfig } from './nv-plugin-config.mjs'
 const rig = new URL('..', import.meta.url).pathname
 const vw = rig + 'viewers/'
 
-const modes = readdirSync(rig + 'modes')
-for (const m of modes) cpSync(`${rig}modes/${m}`, `${vw}modes/${m}`, { recursive: true, filter: p => !/\/(node_modules|dist)(\/|$)/.test(p.slice(rig.length)) })
-
-const pcPath = vw + 'platform/app/pluginConfig.json'
-const pc = JSON.parse(readFileSync(pcPath, 'utf8'))
-if (!pc.extensions.some(e => e.packageName === '@niivue/nv-ohif')) {
-  // After cornerstone: nv-ohif's command contexts must register later (see nv-ohif README).
-  const i = pc.extensions.findIndex(e => e.packageName === '@ohif/extension-cornerstone')
-  pc.extensions.splice(i + 1, 0, { packageName: '@niivue/nv-ohif', default: false })
+// Patches start from the pinned (HEAD) file, so editing a patch here re-applies;
+// later patches to the same file in this run build on the earlier ones.
+const patched = new Set()
+const pinned = file => patched.has(file) ? readFileSync(vw + file, 'utf8') : execFileSync('git', ['-C', vw, 'show', `HEAD:${file}`], { encoding: 'utf8' })
+const patchFile = (file, from, to) => {
+  const src = pinned(file)
+  patched.add(file)
+  if (!src.includes(from)) throw new Error(`patch anchor missing in ${file}`)
+  writeFileSync(vw + file, src.replaceAll(from, to))
 }
-for (const m of modes) {
-  const name = JSON.parse(readFileSync(`${rig}modes/${m}/package.json`, 'utf8')).name
-  if (!pc.modes.some(e => e.packageName === name)) pc.modes.push({ packageName: name })
-}
-writeFileSync(pcPath, JSON.stringify(pc, null, 2) + '\n')
 
 // Newest by mtime: repack.sh names tarballs <pkg>-<version>+<sha>.tgz.
 const tgz = readdirSync(rig + 'tarballs').filter(f => f.endsWith('.tgz'))
@@ -32,20 +28,40 @@ let ws = readFileSync(wsPath, 'utf8')
 if (!ws.includes('overrides:\n')) throw new Error('pnpm-workspace.yaml has no overrides: block')
 if (ws.split(START).length !== ws.split(END).length) throw new Error('unbalanced niivue4ohif rig markers in pnpm-workspace.yaml')
 if (!latest.size) throw new Error('no tarballs/*.tgz: run scripts/repack.sh')
+const tgzPath = p => `${rig}tarballs/${latest.get(p)}`
 // Drop earlier rig blocks (string split: the markers hold regex metacharacters).
 while (ws.includes(START)) ws = ws.slice(0, ws.indexOf(START)) + ws.slice(ws.indexOf(END, ws.indexOf(START)) + END.length)
 ws = ws.replace('overrides:\n', 'overrides:\n' + block)
 if (!ws.includes('cbor-extract')) ws = ws.replace('allowBuilds:\n', 'allowBuilds:\n  cbor-extract: false\n')
 writeFileSync(wsPath, ws)
+
+// nv-ohif's documented pluginConfig (its README), merged into OHIF's pinned one.
+const nvpc = nvPluginConfig(tgzPath('@niivue/nv-ohif'))
+if (!nvpc) throw new Error('nv-ohif README has no "Enable the NiiVue modes" pluginConfig (pack nv-ohif >= M11)')
+for (const d of readdirSync(vw + 'modes')) if (d.startsWith('niivue-')) rmSync(vw + 'modes/' + d, { recursive: true })
+// Nothing in the workspace depends on nv-ohif now: the app root installs it (README).
+const rootPkg = JSON.parse(pinned('package.json'))
+for (const p of ['@niivue/nv-ohif', '@niivue/niivue']) rootPkg.dependencies[p] = 'file:' + tgzPath(p)
+writeFileSync(vw + 'package.json', JSON.stringify(rootPkg, null, 2) + '\n')
+patched.add('package.json')
+const pcFile = 'platform/app/pluginConfig.json'
+const pc = JSON.parse(pinned(pcFile))
+// After cornerstone: nv-ohif's command contexts must register later (see nv-ohif README).
+pc.extensions.splice(pc.extensions.findIndex(e => e.packageName === '@ohif/extension-cornerstone') + 1, 0, ...nvpc.extensions)
+pc.modes.push(...nvpc.modes)
+writeFileSync(vw + pcFile, JSON.stringify(pc, null, 2) + '\n')
 // OHIF's own Playwright specs as the parity oracle (e2e/specs.sh): map their 'viewer'
 // mode to a NiiVue route, and record screenshots instead of comparing them to
 // cornerstone's pixels (their functional and numeric assertions still run).
-// Patches the pinned (HEAD) file, so editing a patch here re-applies cleanly.
-const patchFile = (file, from, to) => {
-  const src = execFileSync('git', ['-C', vw, 'show', `HEAD:${file}`], { encoding: 'utf8' })
-  if (!src.includes(from)) throw new Error(`patch anchor missing in ${file}`)
-  writeFileSync(vw + file, src.replaceAll(from, to))
-}
+// The rig's landing page at / when OHIF runs under a PUBLIC_URL (scripts/dev.sh).
+patchFile('platform/app/.webpack/webpack.pwa.js', `      static: [
+        {
+          directory: '../../testdata',`, `      static: [
+        ...(PUBLIC_URL !== '/' && process.env.RIG_LANDING
+          ? [{ directory: process.env.RIG_LANDING, publicPath: '/', watch: false }]
+          : []),
+        {
+          directory: '../../testdata',`)
 patchFile('tests/utils/visitStudy.ts', "const mode = options.mode || 'viewer';",
   "const mode = (options.mode || 'viewer') === 'viewer' ? process.env.OHIF_VIEWER_MODE || 'viewer' : options.mode;")
 patchFile('tests/utils/checkForScreenshot.ts', '      await expect(locator).toHaveScreenshot(screenshotPath, {',
@@ -69,13 +85,16 @@ patchFile('tests/utils/waitForViewportsRendered.ts', `      if (!viewports.lengt
 patchFile('tests/utils/getAnnotationStats.ts',
   `const all = cornerstoneTools?.annotation?.state?.getAllAnnotations?.() ?? [];`,
   `const cs = cornerstoneTools?.annotation?.state?.getAllAnnotations?.() ?? [];
-        const all = cs.length ? cs : [...document.querySelectorAll('[data-measurements] [data-annotation-id]')].map(e => {
-          const { annotationId, toolName, ...vals } = e.dataset;
+        // NiiVue rows are also mirrored into cornerstone's state (for SR export):
+        // prefer the pane's own spans so the values compared are NiiVue's.
+        const spans = [...document.querySelectorAll('[data-measurements] [data-annotation-id]')];
+        const all = !spans.length ? cs : spans.map(e => {
+          const { annotationId, toolName, label, ...vals } = e.dataset;
           return {
             annotationUID: annotationId,
             metadata: { toolName },
-            // data-std-dev etc. read back camelCase; values are numbers, *Unit strings.
-            data: { cachedStats: { niivue: { unit: 'mm', areaUnit: 'mm\u00b2', ...Object.fromEntries(Object.entries(vals).map(([k, v]) => [k, /Unit$/.test(k) ? v : Number(v)])) } } },
+            // data-std-dev etc. read back camelCase; values are numbers ("i,j,k" a list), *Unit strings.
+            data: { label, cachedStats: { niivue: { unit: 'mm', areaUnit: 'mm\u00b2', ...Object.fromEntries(Object.entries(vals).map(([k, v]) => [k, /Unit$/.test(k) ? v : v.includes(',') ? v.split(',').map(Number) : Number(v)])) } } },
           };
         });`)
 patchFile('tests/utils/expectAnnotationText.ts',
@@ -89,5 +108,40 @@ patchFile('tests/utils/expectAnnotationText.ts',
       await expect(svgLines.nth(i)).toHaveText(expectedSvgLines[i]);
     }
   }`)
+// Slice scrolling calls cornerstone's viewport; a NiiVue pane scrolls on the wheel.
+patchFile('tests/utils/scrollVolumeViewport.ts',
+  `      const viewport = cornerstoneViewportService.getCornerstoneViewport(viewportId) as any;
+      viewport.scroll(delta);`,
+  `      const viewport = cornerstoneViewportService.getCornerstoneViewport(viewportId) as any;
+      if (viewport) return viewport.scroll(delta);
+      const canvas = document.querySelector('[data-cy="viewport-pane"][data-is-active="true"] canvas');
+      const r = canvas?.getBoundingClientRect();
+      canvas?.dispatchEvent(new WheelEvent('wheel', { deltaY: Math.sign(delta) * 100, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, bubbles: true, cancelable: true }));`)
+// Annotation context menu: a NiiVue pane has no SVG annotation to right-click;
+// right-click the canvas at the annotation's span anchor (nv-ohif data-x/y).
+patchFile('tests/pages/ViewportPageObject.ts',
+  `        open: async () => {
+          await domOverlayPageObject.viewport.annotationContextMenu.open(annotation);
+        },`,
+  `        open: async () => {
+          if (await annotation.count()) {
+            await domOverlayPageObject.viewport.annotationContextMenu.open(annotation);
+            return;
+          }
+          const span = viewport.locator('[data-measurements] [data-annotation-id]').nth(nth);
+          const x = Number(await span.getAttribute('data-x'));
+          const y = Number(await span.getAttribute('data-y'));
+          await viewport.locator('canvas').first().click({ button: 'right', position: { x, y } });
+        },`)
+// Same for a label: a NiiVue pane draws it on the canvas, not in SVG.
+patchFile('tests/utils/expectAnnotationText.ts',
+  `  const svgTextLines = activeViewport.getSvgAnnotationStatTextLines(annotationUID);
+  await expect(svgTextLines).toHaveCount(1);
+  await expect(svgTextLines.nth(0)).toHaveText(expectedText);`,
+  `  if (!(await page.locator('[data-measurements] [data-annotation-id]').count())) {
+    const svgTextLines = activeViewport.getSvgAnnotationStatTextLines(annotationUID);
+    await expect(svgTextLines).toHaveCount(1);
+    await expect(svgTextLines.nth(0)).toHaveText(expectedText);
+  }`)
 cpSync(rig + 'e2e/specs.config.ts', vw + 'playwright.niivue.config.ts')
-console.log('patched:', modes.join(', '), '|', [...latest.values()].join(', '))
+console.log('patched:', nvpc.modes.map(m => m.packageName).join(', '), '|', [...latest.values()].join(', '))
