@@ -435,3 +435,9 @@ Round 26 check (main session): the auditor's real-handler probe /tmp/magnify-poi
 | # | Finding | Decision | Resolution |
 |---|---|---|---|
 | 1 | P2 smoothing row passes when Smooth Edges does nothing | **Fixed** | `e2e/contour.mjs` D1-23 smooth row also asserts the point count rises after smoothing (a no-op keeps the decimated square's corners). Rerun: 21/21, points 131 -> 99 -> 807. |
+
+# Audit response — plan DF-1 and status edits (2026-11-20)
+
+| # | Finding | Decision | Resolution |
+|---|---|---|---|
+| 1 | P2 polar decomposition does not preserve the acquired plane under shear | **Fixed** | DF-1 option C now builds the frame from the acquisition row/column directions and their cross product (as cornerstone's acquisition orientation), sampling and measuring with the full affine; the polar factor is named as not a substitute, with the 14.0 degree counterexample. The rectangular-grid sentence is qualified. |
