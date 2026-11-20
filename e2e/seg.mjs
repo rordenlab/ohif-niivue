@@ -548,6 +548,40 @@ const activeTools = page =>
     return t.ToolGroupManager.getAllToolGroups().map(g => `${g.id}:${g.getActivePrimaryMouseButtonTool()}`)
   })
 
+// C40 OHIF's segmentation hotkeys on a NiiVue pane: b brush, e eraser,
+// ] / [ brush size (NiiVue pen follows), a adds a segment.
+async function hotkeys() {
+  const { browser, page } = await open('niivue-viewer')
+  try {
+    if (!(await until(page, paneLoaded(page), 120000, 'hotkeys: pane'))) return
+    await page.waitForTimeout(2000)
+    await page.getByTestId('addSegmentation').click()
+    await until(page, async () => (await panelRows(page))?.segments.length === 1, 10000, 'hotkeys: create segmentation')
+    const box = await page.locator('[data-viewportid] canvas').first().boundingBox()
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    const pen = () => page.evaluate(() => { const nv = window.__pane(); return { on: nv.drawIsEnabled, size: nv.drawPenSize, value: nv.drawPenValue } })
+    const key = async k => { await page.keyboard.press(k); await page.waitForTimeout(400) }
+    await key('b')
+    const brush = { tools: await activeTools(page), pen: await pen() }
+    await key(']')
+    const bigger = await pen()
+    await key('[')
+    const back = await pen()
+    await key('e')
+    const eraser = { tools: await activeTools(page), pen: await pen() }
+    await key('a')
+    const segments = (await panelRows(page))?.segments.length
+    const ok =
+      brush.tools.some(t => t.endsWith(':CircularBrush')) && brush.pen.on && brush.pen.value > 0 &&
+      bigger.size > brush.pen.size && back.size === brush.pen.size &&
+      eraser.tools.some(t => t.endsWith(':CircularEraser')) && eraser.pen.on && eraser.pen.value === 0 &&
+      segments === 2
+    row('C40', ok, { brush, bigger: bigger.size, back: back.size, eraser, segments })
+  } finally {
+    await browser.close()
+  }
+}
+
 // D1 tools on /niivue-viewer: D1-15..20, D1-06/08/09, C39.
 async function tools() {
   const { browser, page } = await open('niivue-viewer')
@@ -1021,6 +1055,7 @@ const want = g => !groups.length || groups.includes(g)
 try {
   await startServer()
   if (want('tools')) await tools()
+  if (groups.includes('hotkeys')) await rowTry('C40', hotkeys)
   if (want('tools') || want('label')) await rowTry('C39', segLabel)
   if (want('rt')) await rowTry('D4-05', rtss)
   if (want('sr')) await rowTry('D1-28', srSave)

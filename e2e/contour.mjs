@@ -339,7 +339,35 @@ try {
     await page.waitForTimeout(300)
     const undone = ofLabel(await shapes(), 1)
     check(total(undone) === total(before), `sculpt undo: ${total(undone)} vs ${total(before)}`)
-    return { before: total(before), after: total(after), undone: total(undone) }
+    // Dynamic Cursor Size (OHIF's default): a press just inside the edge
+    // sculpts with a circle as small as that gap; switched off, the full one.
+    const grow = async () => {
+      const b = total(ofLabel(await shapes(), 1))
+      await drag([[0.597, 0.5], [0.62, 0.5]])
+      const a = total(ofLabel(await shapes(), 1))
+      await page.getByTestId('undo-btn').click()
+      await page.waitForTimeout(300)
+      return a - b
+    }
+    const dynamic = await grow()
+    await run('setDynamicCursorSizeForSculptorTool', { value: false })
+    const fixed = await grow()
+    await run('setDynamicCursorSizeForSculptorTool', { value: true })
+    check(dynamic > 0 && fixed > 2 * dynamic, `dynamic cursor: grew ${dynamic} vs ${fixed} mm2 off`)
+    return { before: total(before), after: total(after), undone: total(undone), dynamic, fixed }
+  })
+  await rows('D1-23 ops leave a locked segment', async () => {
+    await row('Segment 1').getByTestId('data-row-title').click()
+    await rowAction('Segment 1', 'LockToggle')
+    const before = JSON.stringify(ofLabel(await shapes(), 1))
+    await run('smoothContours')
+    await run('decimateContours')
+    await run('removeContourHoles')
+    await page.waitForTimeout(300)
+    const after = JSON.stringify(ofLabel(await shapes(), 1))
+    await rowAction('Segment 1', 'LockToggle')
+    check(after === before, 'locked segment changed by smooth/decimate/fill holes')
+    return { unchanged: after === before }
   })
   await rows('D1-21 Length / W-L press does not grab a segment', async () => {
     await page.getByTestId('MeasurementTools-split-button-primary').click().catch(() => page.getByTestId('Length-btn').click())
@@ -429,6 +457,71 @@ try {
     check(m && m.stroke[3] === 255 && (await measurementRows()) === 2, `measurement: ${tool} ${JSON.stringify(m)} rows ${await measurementRows()}`)
     await page.screenshot({ path: `${out}contour-final.png` })
     return { tool, group: m?.group, stroke: m?.stroke }
+  })
+  // Audit P1: a layout change keeps the contours. MPR's panes are new NiiVue
+  // viewers; the shapes come back on the pane in their orientation, then
+  // export, and survive the return to one pane.
+  await rows('D1-21 layout change keeps contours', async () => {
+    await page.getByTestId('addSegmentation').click()
+    await page.waitForTimeout(500)
+    await page.getByTestId('PlanarFreehandContourSegmentationTool-btn').click()
+    await drag(square(0.42, 0.42, 0.58, 0.58))
+    const id = await segId()
+    const all = () => page.evaluate(g => [...document.querySelectorAll('[data-viewportid]')].map(e => ({ vp: e.dataset.viewportid, n: window.__nvOf(e)?.annotations.filter(a => a.group === g).length ?? 0 })), `seg:${id}`)
+    const total = l => l.reduce((n, x) => n + x.n, 0)
+    const before = total(await all())
+    const hang = async (protocolId, panes) => {
+      await run('setHangingProtocol', { protocolId })
+      await until(() => page.evaluate(n => { const e = [...document.querySelectorAll('[data-viewportid]')]; return e.length === n && e.every(x => x.dataset.loaded) }, panes), 120000, `layout ${protocolId}`)
+      await page.waitForTimeout(1500)
+      return all()
+    }
+    const mpr = await hang('mpr', 3)
+    const count = await page.evaluate(i => window.services.segmentationService.getSegmentation(i).segments[1]?.cachedStats?.count, id)
+    const dl = page.waitForEvent('download', { timeout: 30000 })
+    await run('downloadSegmentation', { segmentationId: id })
+    const seg = await readDicom(await dl)
+    const bits = new Uint8Array(seg.PixelData[0] ?? seg.PixelData)
+    let voxels = 0
+    for (const b of bits) for (let k = 0; k < 8; k++) voxels += (b >> k) & 1
+    const back = await hang('default', 1)
+    check(before > 0 && total(mpr) === before && total(back) === before, `layout: shapes ${before} -> MPR ${JSON.stringify(mpr)} -> 1 pane ${JSON.stringify(back)}`)
+    check(voxels > 0 && voxels === count, `layout: SEG ${voxels} voxels vs panel ${count}`)
+    return { before, mpr, back: total(back), voxels, count }
+  })
+  // Audit P1 (2): a series swap in the same pane and back keeps the contours
+  // and their count (D3: Body 3.0 CE -> Lung 3.0 CE -> Body 3.0 CE).
+  await rows('D1-21 series away and back keeps contours', async () => {
+    await page.goto(`${process.env.RIG_URL ?? 'http://localhost:3000'}/niivue-viewer?StudyInstanceUIDs=${studies.D3}`, { timeout: 60000 })
+    await page.getByTestId('panelSegmentationWithToolsContour-btn').click({ timeout: 60000 })
+    await until(() => page.evaluate(() => !!window.__pane()?.volumes?.[0]), 120000, 'series: pane')
+    const uid = name => page.evaluate(n => window.services.displaySetService.getActiveDisplaySets().find(d => d.SeriesDescription === n)?.displaySetInstanceUID, name)
+    const body = await uid('Body 3.0 CE')
+    const lung = await uid('Lung 3.0 CE')
+    const show = async ds => {
+      await page.locator(`#thumbnail-${ds}`).dblclick()
+      await page.waitForTimeout(500)
+      await page.waitForSelector('[data-viewportid][data-loaded]', { timeout: 120000 })
+      await page.waitForTimeout(1000)
+    }
+    await show(body)
+    await page.evaluate(() => window.commandsManager.runCommand('niivueSetSliceType', { sliceType: 'axial' }))
+    box = await page.locator('[data-viewportid] canvas').first().boundingBox()
+    await page.getByTestId('addSegmentation').click()
+    await until(async () => (await page.getByTestId('data-row').count()) === 1, 10000, 'series: segment row')
+    await page.getByTestId('PlanarFreehandContourSegmentationTool-btn').click()
+    await drag(square(0.4, 0.4, 0.6, 0.6))
+    const state = () => page.evaluate(() => {
+      const [s] = window.services.segmentationService.getSegmentations()
+      return { area: window.__pane().annotations.filter(a => a.group.startsWith('seg:')).reduce((n, a) => n + Math.round(window.__area(a)), 0), count: s?.segments[1]?.cachedStats?.count }
+    })
+    const before = await state()
+    await show(lung)
+    const away = await state()
+    await show(body)
+    const after = await state()
+    check(before.area > 0 && away.area === 0 && after.area === before.area && after.count === before.count, `series: ${JSON.stringify({ before, away, after })}`)
+    return { before, away, after }
   })
 } catch (e) {
   problems.push(`error: ${e.message.split('\n').slice(0, 3).join(' | ')}`)
