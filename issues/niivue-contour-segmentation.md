@@ -26,3 +26,13 @@ e2e/out/specs-niivue-viewer.log; scorecard C30, C31, D1-21..23.
 5. Rasterize only on demand: statistics and DICOM SEG export fill each slice by point-in-polygon on the base grid (as ROI stats already sample). RTSTRUCT export writes the contours as they are. Nothing rasterizes while drawing. Benchmark the SEG fill.
 6. RTSTRUCT load stays a labelmap (dcm2niix's exact raster); loading as editable contours is a follow-up.
 7. Out of scope: Sculptor (D1-22), logical/smooth/simplify ops (D1-23), contour interpolation.
+
+**Implemented (2026-11-19, mono `feat/nv-ohif-contours`, uncommitted pending sign-off):** design items 1-6 as written, with these changes found on the way:
+- Group string is `seg:<segmentationId>` (so measurements and other groups can never collide); nv-ohif sets `annotationMergesOverlaps: true` with `annotationMergedGroups: []` and each contour segmentation adds its group.
+- Locks (2a): `storeAnnotation` takes `isEditable` (core passes `annotationIsGrabbable`): a locked shape is neither merged nor cut, and a new shape of another label is clipped around it. The eraser already honoured the predicate.
+- Oblique slices: the store matched slices by mm depth, which varies across one slice of an oblique volume (D1 MPRAGE is 12.5 degrees off plumb), so nothing merged there. It now compares texture depth (`isSameSlice`), as the bidirectional tool does. Latent for any merging host.
+- clipper2-ts never returned on a live-wire ring that retraces its pixels; `toPath64` drops zero-width spikes.
+- uikit's overlay draws strokes only: core gained `isAnnotationFillDrawn` (core fills under the host overlay).
+- Rasterization reuses stats' own mapping (`forEachAnnotationVoxel`, row visitor so stats keep their speed): panel voxel count = SEG voxels exactly; 4 M voxels in 70 ms.
+- Out-of-scope items 7 were then requested (2026-11-19) and done in nv-ohif: Sculptor (fixed 5 mm cursor) and Combine / Duplicate / Smooth / Remove extra points / Fill holes / Remove small / Holes to segment, each one undo step (core `replaceAnnotations`, `polygonBoolean`). Interpolation and simplified spline remain no-ops; RTSTRUCT still loads as a labelmap.
+Evidence: `e2e/contour.mjs` (17 rows), scorecard D1-21..23.

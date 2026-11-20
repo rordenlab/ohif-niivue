@@ -25,7 +25,8 @@ node scripts/mirror.mjs mirror          # all studies -> data/ (resumable); `ver
 node scripts/import.mjs <dicom dir>     # a local study (e.g. dcm_qa_ct Philips S21610, gantry tilt) -> data/
 sh scripts/setup.sh                     # worktree viewers/, tarballs, patch, install (idempotent)
 node scripts/serve.mjs &                # offline DICOMweb on 127.0.0.1:5050 (--record fetches misses)
-(cd viewers/platform/app && APP_CONFIG=config/niivue4ohif.js npx -y pnpm@12.8.1 run dev)   # :3000
+(cd viewers/platform/app && APP_CONFIG=config/niivue4ohif.js npx -y pnpm@12.8.1 run dev)   # :3000, OHIF at /
+sh scripts/dev.sh   # :3100: landing page at / (local mirror, IDC, example studies), OHIF at /ohif/
 ```
 
 Demo URL pairs (UIDs from `scripts/studies.json`; D5 reuses D3's study). Prefix `http://localhost:3000`.
@@ -85,6 +86,6 @@ Why: OHIF consumes packed tarballs, not symlinks (bundled duplicates break float
 ## Imaging Data Commons (online)
 
 `config/niivue4ohif.js` also defines data source `idc` (IDC's public DICOMweb proxy, IDC's own OHIF settings). The offline mirror stays the default.
-- Pick a server at `http://localhost:3100/datasources` (OHIF's data source page), or go straight to the study list: `http://localhost:3100/?datasources=idc`; open a study from the row's "..." menu (Launch Workflow -> NiiVue Viewer). The proxy returns no modalities or instance counts, so those columns are empty/NaN.
-- A study directly: `http://localhost:3100/niivue-viewer/idc?StudyInstanceUIDs=<uid>` (a viewer route takes the source from the path). Examples: CT + TotalSegmentator SEG `1.2.840.113654.2.55.187766322555605983451267194286230980878`; H&E slide `2.25.11321499043287739942958746184768363349`.
+- With `scripts/dev.sh`, the landing page `http://localhost:3100/` links both study lists (`/ohif/?datasources=ohif`, `/ohif/?datasources=idc`) and example studies; OHIF's own picker is at `/ohif/datasources`; open a study from the row's "..." menu (Launch Workflow -> NiiVue Viewer). The proxy returns no modalities or instance counts, so those columns are empty/NaN.
+- A study directly: `http://localhost:3100/ohif/niivue-viewer/idc?StudyInstanceUIDs=<uid>` (`/niivue-viewer/idc?...` on a root-served OHIF) (a viewer route takes the source from the path). Examples: CT + TotalSegmentator SEG `1.2.840.113654.2.55.187766322555605983451267194286230980878`; H&E slide `2.25.11321499043287739942958746184768363349`.
 - nv-ohif fetches IDC volume and SEG series from IDC's public S3 (SQL index lookup); slides tile over the proxy. The proxy is quota'd: interactive use only.

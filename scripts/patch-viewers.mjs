@@ -53,6 +53,15 @@ writeFileSync(vw + pcFile, JSON.stringify(pc, null, 2) + '\n')
 // OHIF's own Playwright specs as the parity oracle (e2e/specs.sh): map their 'viewer'
 // mode to a NiiVue route, and record screenshots instead of comparing them to
 // cornerstone's pixels (their functional and numeric assertions still run).
+// The rig's landing page at / when OHIF runs under a PUBLIC_URL (scripts/dev.sh).
+patchFile('platform/app/.webpack/webpack.pwa.js', `      static: [
+        {
+          directory: '../../testdata',`, `      static: [
+        ...(PUBLIC_URL !== '/' && process.env.RIG_LANDING
+          ? [{ directory: process.env.RIG_LANDING, publicPath: '/', watch: false }]
+          : []),
+        {
+          directory: '../../testdata',`)
 patchFile('tests/utils/visitStudy.ts', "const mode = options.mode || 'viewer';",
   "const mode = (options.mode || 'viewer') === 'viewer' ? process.env.OHIF_VIEWER_MODE || 'viewer' : options.mode;")
 patchFile('tests/utils/checkForScreenshot.ts', '      await expect(locator).toHaveScreenshot(screenshotPath, {',

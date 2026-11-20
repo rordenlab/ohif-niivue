@@ -429,3 +429,9 @@ Review: /tmp/mag-audit.md (`ohif/magnify` ba99c26d, nv-ohif Magnify/AdvancedMagn
 
 Each regression red with only its fix removed, then restored. nv-ohif 449 pass (445 + 4; also --randomize), tsc clean, biome clean (pre-existing warning/info only). No repack/browser run.
 Round 26 check (main session): the auditor's real-handler probe /tmp/magnify-pointer-audit.test.ts (real initInteraction, 2D and 3D tiles) passes at 7c075425 (2/2; it failed at ba99c26d), covering the gap that the committed regression uses a stand-in for core's listener.
+
+# Audit response — rig/idc working changes (2026-11-20)
+
+| # | Finding | Decision | Resolution |
+|---|---|---|---|
+| 1 | P2 smoothing row passes when Smooth Edges does nothing | **Fixed** | `e2e/contour.mjs` D1-23 smooth row also asserts the point count rises after smoothing (a no-op keeps the decimated square's corners). Rerun: 21/21, points 131 -> 99 -> 807. |

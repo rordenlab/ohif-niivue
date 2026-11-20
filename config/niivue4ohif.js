@@ -28,7 +28,11 @@ const IDC_PROXY =
 
 window.config = {
   name: 'niivue4ohif',
-  routerBasename: null,
+  // OHIF under PUBLIC_URL (scripts/dev.sh: /ohif/, with the rig's landing page at /).
+  routerBasename:
+    window.PUBLIC_URL && window.PUBLIC_URL !== '/'
+      ? window.PUBLIC_URL.replace(/\/$/, '')
+      : null,
   // whiteLabeling: {},
   extensions: [],
   modes: [],
