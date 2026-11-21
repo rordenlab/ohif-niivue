@@ -200,7 +200,9 @@ const rowAction = async (page, label, action) => {
   await page.waitForTimeout(300)
 }
 const moreMenu = async (page, ...items) => {
-  await page.getByTestId('segmentation-collapsed-more-btn-Labelmap').click()
+  // A hydrated RTSTRUCT is a contour segmentation (Contour panel).
+  const type = (await page.getByTestId('segmentation-collapsed-more-btn-Contour').isVisible()) ? 'Contour' : 'Labelmap'
+  await page.getByTestId(`segmentation-collapsed-more-btn-${type}`).click()
   for (const name of items) await page.getByRole('menuitem', { name }).click()
   // Save items keep the menu open (preventDefault); others close it (let them finish).
   await page.waitForTimeout(500)
@@ -395,7 +397,16 @@ async function reload(modality, ref) {
     let rows
     await until(page, async () => (rows = await panelRows(page))?.segments.length > 0, 30000, `nv reload ${modality}: panel rows`)
     await page.waitForTimeout(1000)
-    const d = await drawing(page)
+    // A hydrated RTSTRUCT is a contour segmentation: its voxels per segment.
+    const contour = modality === 'RTSTRUCT' ? rows.id : undefined
+    const voxels = async index => {
+      const v = await page.evaluate(async ([segmentationId, segmentIndex]) => {
+        const r = await window.commandsManager.runCommand('niivueGetDrawing', { segmentationId, segmentIndex })
+        return r && { label: window.__b64(r.label), dims: r.dims, affine: r.affine }
+      }, [contour, index])
+      return v && { ...v, label: decode(v.label) }
+    }
+    const d = await voxels()
     await page.screenshot({ path: `${out}nv-D1-seg-reload-${modality}.png` })
     if (!check(d, `nv reload ${modality}: no drawing`)) return
     const r = { rows: rows.segments, counts: counts(d.label), identical: {} }
@@ -403,7 +414,7 @@ async function reload(modality, ref) {
     for (const [v, label] of Object.entries(ref.labels)) {
       const row = rows.segments.find(s => s.label === label)
       if (!check(row, `nv reload ${modality}: segment ${label} missing`)) continue
-      const a = voxelsOf(ref.label, Number(v)), b = voxelsOf(d.label, row.index)
+      const a = voxelsOf(ref.label, Number(v)), b = voxelsOf(contour ? (await voxels(row.index)).label : d.label, row.index)
       r.identical[label] = { value: `${v}->${row.index}`, voxels: a.length, identical: same(a, b) }
       check(a.length > 0 && same(a, b), `nv reload ${modality}: ${label} ${a.length} vs ${b.length} voxels, not identical`)
     }
@@ -1028,6 +1039,8 @@ async function rtss() {
     try {
       orig = await hydrate(page, thumbOf(page, '', 'RTSTRUCT'), 'D4-05 original')
       if (!orig) return
+      await page.getByTestId('panelSegmentationWithToolsContour-btn').click()
+      await page.waitForTimeout(500)
       before = await qidoSeries(study)
       await moreMenu(page, 'Rename')
       await page.getByTestId('dialog-input').fill(RT)

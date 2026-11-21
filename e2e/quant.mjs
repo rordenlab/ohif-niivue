@@ -817,10 +817,12 @@ async function d6save() {
         await until(page, () => page.locator('[data-cy="yes-hydrate-btn"]').isVisible(), 60000, `D6-12 reload ${s.modality}: hydrate prompt`)
         await page.locator('[data-cy="yes-hydrate-btn"]').click()
         let d
-        const get = () => page.evaluate(async () => {
-          const r = await window.commandsManager.runCommand('niivueGetDrawing')
+        // A hydrated RTSTRUCT is a contour segmentation: its voxels.
+        const get = () => page.evaluate(async modality => {
+          const segmentationId = modality === 'RTSTRUCT' ? window.services.segmentationService.getSegmentations()[0]?.segmentationId : undefined
+          const r = await window.commandsManager.runCommand('niivueGetDrawing', { segmentationId })
           return r && { label: window.__b64(r.label), dims: [...r.dims] }
-        })
+        }, s.modality)
         await until(page, async () => (d = await get()) && Object.keys(tally(decode(d.label, Uint8Array))).length > 0, 120000, `D6-12 reload ${s.modality}: drawing`)
         await page.waitForTimeout(1500)
         d = await get()

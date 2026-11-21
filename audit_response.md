@@ -36,3 +36,15 @@ Internal audit (agents), all fixed:
 - Docs: nv-ohif README (interpolation, StackScroll drag), niivue FEATURES.md, docs/reference/migrating.md, notes/api.md (annotationIsLivewireScissors); rig scorecard D1-07 history note, D1-21 27/27.
 
 Rerun: gates pass; rig on the working-tree build: contour.mjs 27/27, rows.mjs 20/0, seg.mjs all pass.
+
+## Round 4 (rig)
+
+No findings; nothing to change. R29 rig harness edits (contour.mjs overlap row, RTSS round trip as contours; seg.mjs/quant.mjs read contour voxels via niivueGetDrawing {segmentationId, segmentIndex}) are reviewed with the mono R29 audit.
+
+## R29 round 3 (mono audit)
+
+Narrow-ring fix (mono). rows.mjs full run: D3-03 and S3 fail, pre-existing (S3 fails on a be361b4c build; D3-03 fails on the cornerstone route too). Logs e2e/out/*-rt3-20261121.log, rows-base-20261121.log.
+
+## R29 round 4 (mono audit)
+
+Off-plane rule (mono). contour 27/27, seg 12/12, quant d6save, D4 probe pass. Logs e2e/out/*-rt4*-20261121.log.

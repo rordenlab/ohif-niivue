@@ -40,6 +40,7 @@ Break-fast (plan **Test cadence**): while working, only unit tests + typecheck o
 ## Gotchas (hard-won)
 
 - Restart the dev server after any config edit or repack.
+- One OHIF dev server at a time: starting the plain :3000 server beside `scripts/dev.sh` (:3100) breaks `/ohif` (shared build state). Stop :3100 first, or use only :3100.
 - repack stamps a unique version into each tarball (`<ver>-rig.<sha>.<time>`), so rspack's cache and pnpm see changed packages without a cold compile; `COLD=1 sh scripts/repack.sh` wipes the cache. `quick.sh` (same version) still clears it.
 - 4D (M7) evidence: `node e2e/dynamic.mjs`.
 - `repack.sh` packs committed HEAD only (refuses dirty tree) and prunes `tarballs/` to the newest per package. Tarballs, never symlinks.

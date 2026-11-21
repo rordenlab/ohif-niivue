@@ -118,14 +118,15 @@ try {
     check(s.length === 1 && s[0].area > before[0].area, `merge: ${JSON.stringify(s)}`)
     return { before: before[0].area, after: s[0]?.area }
   })
-  await rows('D1-21 cut by another segment', async () => {
+  // cornerstone 5.12: a stroke merges with its own segment only; others overlap untouched.
+  await rows('D1-21 another segment overlaps', async () => {
     await page.getByRole('button', { name: 'Add Segment' }).click()
     await until(async () => (await page.getByTestId('data-row').count()) === 2, 5000, 'segment 2 row')
     await drag(square(0.3, 0.3, 0.45, 0.45))
     const s = await shapes()
     const [a] = ofLabel(s, 1), [b] = ofLabel(s, 2)
-    check(a && b && a.area < one.area && b.area > 0, `cut: ${JSON.stringify(s)}`)
-    check(b && JSON.stringify(b.stroke) !== JSON.stringify(a?.stroke), 'cut: segment 2 drawn in segment 1 colour')
+    check(a && b && a.area === one.area && b.area > 0, `overlap: ${JSON.stringify(s)}`)
+    check(b && JSON.stringify(b.stroke) !== JSON.stringify(a?.stroke), 'overlap: segment 2 drawn in segment 1 colour')
     one = a
     return { segment1: a?.area, segment2: b?.area, colours: [a?.stroke, b?.stroke] }
   })
@@ -253,7 +254,7 @@ try {
     await until(async () => (await page.getByTestId('data-row').count()) === 2, 5000, 'combine: segment 2')
     await page.getByTestId('PlanarFreehandContourSegmentationTool-btn').click()
     // Disjoint from segment 1 on its slice: merge adds the areas, subtract keeps 1.
-    await drag(square(0.55, 0.3, 0.7, 0.45))
+    await drag(square(0.8, 0.1, 0.9, 0.2))
     const before = await shapes()
     await run('applyLogicalContourOperation', { segmentAInfo: { segmentationId: id, segmentIndex: 1 }, segmentBInfo: { segmentationId: id, segmentIndex: 2 }, resultSegmentInfo: { segmentationId: id, segmentIndex: 1 }, logicalOperation: 0 })
     const merged = await shapes()
@@ -406,13 +407,14 @@ try {
     await page.locator(`#thumbnail-${uid}`).dblclick()
     await until(() => page.getByTestId('yes-hydrate-btn').isVisible(), 30000, 'RTSS round trip: hydrate prompt')
     await page.getByTestId('yes-hydrate-btn').click()
+    // A hydrated RTSTRUCT is a contour segmentation (OHIF's segmentation mode).
     let got
-    await until(async () => (got = await page.evaluate(async () => {
-      const d = await window.commandsManager.runCommand('niivueGetDrawing')
-      return d && d.label.reduce((n, v) => n + (v === 1), 0)
-    })) > 0, 30000, 'RTSS round trip: drawing')
+    await until(async () => (got = await page.evaluate(id => window.services.segmentationService.getSegmentation(id)?.segments[1]?.cachedStats?.count, uid)) > 0, 30000, 'RTSS round trip: contour segment counts')
     await page.screenshot({ path: `${out}contour-rtss-reload.png` })
     check(Math.abs(got / want - 1) < 0.02, `RTSS round trip: ${got} voxels vs ${want} drawn`)
+    check(await page.evaluate(id => window.services.segmentationService.getSegmentation(id)?.representationData?.Labelmap === undefined, uid), 'RTSS round trip: hydrated as a labelmap')
+    await page.evaluate(id => window.services.segmentationService.remove(id), uid)
+    await page.waitForTimeout(500)
     return { contourVoxels: want, reloadedVoxels: got }
   })
   await rows('D1-21 brush then contour tool', async () => {
@@ -420,6 +422,9 @@ try {
       const d = await window.commandsManager.runCommand('niivueGetDrawing')
       return d ? d.label.reduce((n, v) => n + (v > 0), 0) : 0
     })
+    await page.getByTestId('panelSegmentationWithToolsLabelMap-btn').click()
+    await page.getByTestId('addSegmentation').click()
+    await page.waitForTimeout(500)
     await page.getByTestId('Brush-btn').click()
     await page.waitForTimeout(300)
     const labelVoxels = await drawn()
