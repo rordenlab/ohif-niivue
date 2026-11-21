@@ -328,6 +328,21 @@ try {
     await page.waitForTimeout(300)
     await page.getByTestId('SculptorTool-btn').click()
     await page.waitForTimeout(300)
+    // The cursor circle (cornerstone's CircleSculptCursor): smaller near the outline.
+    const ringPx = async p => {
+      await page.mouse.move(...at(p))
+      await page.waitForTimeout(150)
+      return page.evaluate(() => {
+        const r = [...document.querySelectorAll('[data-viewportid] div')].find(d => d.style.borderRadius === '50%' && d.style.display === 'block')
+        return r ? parseFloat(r.style.width) : 0
+      })
+    }
+    const ringFar = await ringPx([0.5, 0.5])
+    const ringNear = await ringPx([0.597, 0.5])
+    const ringAt = await ringPx([0.5, 0.5])
+    await page.screenshot({ path: `${out}contour-sculpt-cursor.png`, clip: { x: at([0.5, 0.5])[0] - 60, y: at([0.5, 0.5])[1] - 60, width: 120, height: 120 } })
+    void ringAt
+    check(ringFar > 0 && ringNear > 0 && ringNear < ringFar, `sculpt cursor: ${ringFar} px inside, ${ringNear} px near the edge`)
     const before = ofLabel(await shapes(), 1)
     const total = l => l.reduce((n, x) => n + x.area, 0)
     // From inside the segment's first square (0.4..0.6) across its right edge.
@@ -458,11 +473,96 @@ try {
     await page.screenshot({ path: `${out}contour-final.png` })
     return { tool, group: m?.group, stroke: m?.stroke }
   })
+  // D1-21 Interpolate Contours (cornerstone's): two drawn contours 4 slices
+  // apart get 3 blended ones between, their areas between the two; an edit
+  // regenerates them; switching off keeps them.
+  await rows('D1-21 contour interpolation', async () => {
+    await run('niivueSetSliceType', { sliceType: 'axial' })
+    await run('createContourForViewport')
+    await page.waitForTimeout(500)
+    await page.getByTestId('PlanarFreehandContourSegmentationTool-btn').click()
+    // The freehand tool's Interpolate Contours switch, as a user turns it on.
+    const toggle = () => page.locator('#planarFreehandInterpolateContours').click({ timeout: 10000 })
+    await toggle()
+    await page.waitForTimeout(300)
+    const had = new Set((await shapes()).map(x => x.group))
+    await drag(square(0.45, 0.45, 0.55, 0.55))
+    const group = (await shapes()).find(x => x.group.startsWith('seg:') && !had.has(x.group))?.group
+    // Areas by slice (the keys first and last), not by rank: an edited key can
+    // outgrow an in-between.
+    const areas = () =>
+      page.evaluate(g => window.__pane().annotations.filter(a => a.group === g)
+        .map(a => [a.anchorMM?.[2] ?? a.slicePosition, Math.round(window.__area(a))])
+        .sort((p, q) => p[0] - q[0]).map(x => x[1]), group)
+    // The in-between contours' total.
+    const middle = l => l.slice(1, -1).reduce((n, x) => n + x, 0)
+    // Every in-between differs: none stayed frozen.
+    const moved = (p, q) => p.slice(1, -1).every((x, i) => x !== q[i + 1])
+    const slices = async k => (await page.evaluate(k => window.__pane().moveCrosshairInVox(0, 0, k), k), page.waitForTimeout(300))
+    await slices(4)
+    await drag(square(0.4, 0.4, 0.6, 0.6))
+    await page.waitForTimeout(500)
+    const made = await areas()
+    // A key edit (a stroke merging into the large key) regenerates them.
+    await drag(square(0.38, 0.38, 0.62, 0.62))
+    await page.waitForTimeout(500)
+    const grown = await areas()
+    // Another tool (its own switch off) and back does not freeze them.
+    await page.getByTestId('LivewireContourSegmentationTool-btn').click().catch(() => {})
+    await page.waitForTimeout(300)
+    await page.getByTestId('PlanarFreehandContourSegmentationTool-btn').click()
+    await page.waitForTimeout(300)
+    await slices(-4)
+    await drag(square(0.44, 0.44, 0.56, 0.56))
+    await page.waitForTimeout(500)
+    const edited = await areas()
+    // Undo, then edit again: the restored in-betweens still follow the keys.
+    await page.getByTestId('undo-btn').click()
+    await page.waitForTimeout(500)
+    const undone = await areas()
+    await drag(square(0.43, 0.43, 0.57, 0.57))
+    await page.waitForTimeout(500)
+    const again = await areas()
+    await toggle()
+    await page.waitForTimeout(300)
+    const kept = (await areas()).length
+    const five = l => l.length === 5
+    check(five(made) && made.slice(1, -1).every(x => x > made[0] && x < made[4]) && five(grown) && moved(grown, made) && five(edited) && middle(edited) > middle(grown) && five(undone) && middle(undone) === middle(grown) && five(again) && moved(again, undone) && moved(edited, grown) && kept === 5,
+      `interpolation: ${JSON.stringify({ made, grown, edited, undone, again, kept })}`)
+    return { made, grown, edited, undone, again, kept }
+  })
+  // D1-07: another segmentation active on the pane draws this one with
+  // cornerstone's inactive contour style (fill 0.3, outline opacity 0.85).
+  await rows('D1-07 inactive segmentation style', async () => {
+    // The panel's add button shows only while no segmentation exists.
+    await run('createContourForViewport')
+    await page.waitForTimeout(500)
+    await page.getByTestId('PlanarFreehandContourSegmentationTool-btn').click()
+    await drag(square(0.3, 0.3, 0.4, 0.4))
+    const id = await segId()
+    // [fill, outline opacity] drawn, and what cornerstone's getSVGStyleForSegment gives.
+    const read = () => page.evaluate(id => {
+      const cst = window.extensionManager.getModuleEntry('@ohif/extension-cornerstone.utilityModule.common').exports.getCornerstoneLibraries().cornerstoneTools.segmentation
+      const vp = document.querySelector('[data-viewportid]').dataset.viewportid
+      const st = cst.config.style.getStyle({ viewportId: vp, segmentationId: id, type: 'Contour' })
+      const on = cst.activeSegmentation.getActiveSegmentation(vp)?.segmentationId === id
+      const fill = (on ? st.renderFill : (st.renderFillInactive ?? st.renderFill)) === false ? 0 : (on ? st.fillAlpha : st.fillAlphaInactive) ?? 0
+      const a = window.__pane().annotations.find(x => x.group === `seg:${id}`)
+      return { on, drawn: [a?.style.fillColor[3], a?.style.strokeColor[3]], want: [fill, (on ? st.outlineOpacity : st.outlineOpacityInactive) ?? 1] }
+    }, id)
+    const active = await read()
+    await run('createContourForViewport')
+    await page.waitForTimeout(800)
+    const inactive = await read()
+    const near = (x, y) => x.every((v, i) => Math.abs(v - y[i]) < 1e-6)
+    check(active.on && !inactive.on && near(active.drawn, active.want) && near(inactive.drawn, inactive.want) && !near(active.want, inactive.want), `inactive: ${JSON.stringify({ active, inactive })}`)
+    return { active, inactive }
+  })
   // Audit P1: a layout change keeps the contours. MPR's panes are new NiiVue
   // viewers; the shapes come back on the pane in their orientation, then
   // export, and survive the return to one pane.
   await rows('D1-21 layout change keeps contours', async () => {
-    await page.getByTestId('addSegmentation').click()
+    await run('createContourForViewport')
     await page.waitForTimeout(500)
     await page.getByTestId('PlanarFreehandContourSegmentationTool-btn').click()
     await drag(square(0.42, 0.42, 0.58, 0.58))
@@ -485,9 +585,57 @@ try {
     let voxels = 0
     for (const b of bits) for (let k = 0; k < 8; k++) voxels += (b >> k) & 1
     const back = await hang('default', 1)
-    check(before > 0 && total(mpr) === before && total(back) === before, `layout: shapes ${before} -> MPR ${JSON.stringify(mpr)} -> 1 pane ${JSON.stringify(back)}`)
+    // Every MPR pane showing the series holds the segmentation (mirrors).
+    check(before > 0 && mpr.every(x => x.n === before) && total(back) === before, `layout: shapes ${before} -> MPR ${JSON.stringify(mpr)} -> 1 pane ${JSON.stringify(back)}`)
     check(voxels > 0 && voxels === count, `layout: SEG ${voxels} voxels vs panel ${count}`)
     return { before, mpr, back: total(back), voxels, count }
+  })
+  // Contours on every pane: in MPR each pane showing the series holds the
+  // segmentation; a stroke on the sagittal pane joins it (shown on its plane,
+  // counted once), and undo there takes it back everywhere.
+  await rows('D1-21 contours on every pane', async () => {
+    // An earlier layout change leaves the pane on its acquisition (sagittal) plane.
+    await run('niivueSetSliceType', { sliceType: 'axial' })
+    await page.waitForTimeout(300)
+    await run('createContourForViewport')
+    await page.waitForTimeout(500)
+    await page.getByTestId('PlanarFreehandContourSegmentationTool-btn').click()
+    const had = new Set((await shapes()).map(x => x.group))
+    await drag(square(0.44, 0.44, 0.56, 0.56))
+    const id = (await shapes()).find(x => x.group.startsWith('seg:') && !had.has(x.group))?.group.slice(4)
+    const per = () => page.evaluate(g => [...document.querySelectorAll('[data-viewportid]')].map(e => ({ vp: e.dataset.viewportid, n: window.__nvOf(e)?.annotations.filter(a => a.group === g).length ?? 0 })), `seg:${id}`)
+    const count = () => page.evaluate(i => window.services.segmentationService.getSegmentation(i).segments[1]?.cachedStats?.count, id)
+    await run('setHangingProtocol', { protocolId: 'mpr' })
+    await until(() => page.evaluate(() => { const e = [...document.querySelectorAll('[data-viewportid]')]; return e.length === 3 && e.every(x => x.dataset.loaded) }), 120000, 'every pane: mpr')
+    await page.waitForTimeout(1500)
+    const mpr = await per()
+    const c0 = await count()
+    // As a click on the segmentation in the panel for that pane.
+    await page.evaluate(i => {
+      window.services.viewportGridService.setActiveViewportId('mpr-sagittal')
+      window.services.segmentationService.setActiveSegmentation('mpr-sagittal', i)
+    }, id)
+    await page.waitForTimeout(500)
+    await page.getByTestId('PlanarFreehandContourSegmentationTool-btn').click()
+    await page.waitForTimeout(300)
+    const sb = await page.locator('[data-viewportid="mpr-sagittal"] canvas').first().boundingBox()
+    const sat = p => [sb.x + p[0] * sb.width, sb.y + p[1] * sb.height]
+    await page.mouse.move(...sat([0.45, 0.45]))
+    await page.mouse.down()
+    for (const p of [[0.55, 0.45], [0.55, 0.55], [0.45, 0.55], [0.45, 0.45]]) await page.mouse.move(...sat(p), { steps: 12 })
+    await page.mouse.up()
+    await page.waitForTimeout(800)
+    const drawn = await per()
+    const c1 = await count()
+    await page.getByTestId('undo-btn').click()
+    await page.waitForTimeout(800)
+    const undone = await per()
+    const c2 = await count()
+    await run('setHangingProtocol', { protocolId: 'default' })
+    await until(() => page.evaluate(() => { const e = [...document.querySelectorAll('[data-viewportid]')]; return e.length === 1 && e.every(x => x.dataset.loaded) }), 120000, 'every pane: back')
+    const all = (l, n) => l.length === 3 && l.every(x => x.n === n)
+    check(all(mpr, 1) && all(drawn, 2) && all(undone, 1) && c1 > c0 && c2 === c0, `every pane: ${JSON.stringify({ mpr, drawn, undone, counts: [c0, c1, c2] })}`)
+    return { mpr, drawn, undone, counts: [c0, c1, c2] }
   })
   // Audit P1 (2): a series swap in the same pane and back keeps the contours
   // and their count (D3: Body 3.0 CE -> Lung 3.0 CE -> Body 3.0 CE).

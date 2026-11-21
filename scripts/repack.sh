@@ -10,6 +10,7 @@ DCM2NIIX=${DCM2NIIX:-$HOME/src/dcm2niix-ohif}
 PKGS=${*:-nv-ohif}
 mkdir -p "$RIG/tarballs"
 case " $PKGS " in *" dcm2niix "*)
+  [ -d "$DCM2NIIX" ] || { echo "no dcm2niix worktree at $DCM2NIIX (git -C ~/src/dcm2niix worktree add --detach $DCM2NIIX development)"; exit 1; }
   [ -z "$(git -C "$DCM2NIIX" status --porcelain --ignore-submodules=all | grep -v '^?? ')" ] || { echo "$DCM2NIIX is dirty; commit first"; exit 1; }
   (cd "$DCM2NIIX" && pixi run wasm >/dev/null && cd js && f=$(npm pack --silent | tail -1) && mv "$f" "$RIG/tarballs/${f%.tgz}+$(git rev-parse --short HEAD).tgz")
   echo "packed dcm2niix @ $(git -C "$DCM2NIIX" rev-parse --short HEAD)"

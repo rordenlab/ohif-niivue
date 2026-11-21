@@ -583,6 +583,7 @@ const presentation = (page, nv) =>
   }, nv)
 async function rotate() {
   const seqs = {}
+  const scout = {}
   let changed = false
   for (const route of ['niivue-viewer', 'viewer']) {
     const page = await open(route)
@@ -599,8 +600,18 @@ async function rotate() {
     }
     await page.screenshot({ path: `${out}${isNv(route) ? 'nv' : 'cs'}-rows-rotate.png` })
     seqs[route] = seq.map(p => `${p.rotation}${p.flipH ? 'H' : ''}${p.flipV ? 'V' : ''}`)
+    // StackScroll drag across the scout's two single-slice outputs (1/2 -> 2/2).
+    const id = await page.locator('[data-viewportid]').first().getAttribute('data-viewportid')
+    const before = pos(await cellText(page, id))
+    await page.evaluate(() => window.commandsManager.runCommand('setToolActive', { toolName: 'StackScroll' }))
+    const c = [b.x + b.width / 2, b.y + b.height / 2]
+    await drag(page, c, [c[0], c[1] + 200])
+    await page.waitForTimeout(1500)
+    scout[route] = [before, pos(await cellText(page, id))]
     await page.context().close()
   }
+  const sn = scout['niivue-viewer'], sc = scout.viewer
+  report('C13-scout', JSON.stringify(sn) === JSON.stringify(sc) && JSON.stringify(sn?.[0]) !== JSON.stringify(sn?.[1]), `StackScroll drag on the D3 scout [before, after] nv ${JSON.stringify(sn)} cs ${JSON.stringify(sc)}`)
   const nv = seqs['niivue-viewer'], cs = seqs.viewer
   report('C10', changed && JSON.stringify(nv) === JSON.stringify(cs), `[start,r,r,l,h,v] rotation/flip nv ${nv} cs ${cs}; image changed on r ${changed}`)
 }
@@ -930,7 +941,36 @@ async function handles() {
   await nv.context().close()
 }
 
-const groups = { handles, mpr, layout, track, trackStudy, sr, rotate, contour, tools, pet, smoke, lens }
+// ---- render: D5-06 cornerstone's volume rendering options on a NiiVue 3D pane
+async function render() {
+  const page = await open('niivue-viewer', '', require('../scripts/studies.json').D1)
+  await page.waitForSelector('[data-viewportid][data-loaded]', { timeout: 120000 })
+  await page.evaluate(() => window.commandsManager.runCommand('setHangingProtocol', { protocolId: 'mprAnd3DVolumeViewport' }))
+  await page.waitForFunction(() => [...document.querySelectorAll('[data-viewportid]')].some(e => e.dataset.loaded && window.__nvOf(e)?.sliceType === 4 && window.__nvOf(e).volumes.length), null, { timeout: 120000 })
+  await page.waitForTimeout(2000)
+  const pane = await page.evaluate(() => [...document.querySelectorAll('[data-viewportid]')].find(e => window.__nvOf(e)?.sliceType === 4)?.dataset.viewportid)
+  const box = await page.locator(`[data-viewportid="${pane}"]`).boundingBox()
+  const state = () => page.evaluate(id => { const nv = window.__nvOf(document.querySelector(`[data-viewportid="${id}"]`)); return { rate: nv.volumeSampleRate, cal: [nv.volumes[0].calMin, nv.volumes[0].calMax], light: nv.volumeIllumination } }, pane)
+  const run = (name, opts) => page.evaluate(([n, o]) => window.commandsManager.runCommand(n, o), [name, opts])
+  const s0 = await state()
+  const img0 = await page.screenshot({ clip: box })
+  await run('setVolumeRenderingQulaity', { viewportId: pane, volumeQuality: 3 })
+  await run('shiftVolumeOpacityPoints', { viewportId: pane, shift: 100 })
+  await run('setVolumeLighting', { viewportId: pane, options: { shade: true } })
+  await page.waitForTimeout(1500)
+  const s1 = await state()
+  const img1 = await page.screenshot({ clip: box })
+  await page.screenshot({ path: `${out}nv-rows-render-options.png`, clip: box })
+  // The pane's display menu offers the same three controls.
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.locator(`[data-viewportid="${pane}"] [data-cy="niivue-display-menu-btn"]`).click({ timeout: 10000 })
+  const menu = await page.locator(`[data-viewportid="${pane}"]`).evaluate(e => ({ quality: !!e.querySelector('[aria-label="Volume rendering quality"]'), shift: !!e.querySelector('[aria-label="Volume opacity shift"]'), shade: /Shade/.test(e.textContent) }))
+  await page.context().close()
+  const ok = menu.quality && menu.shift && menu.shade && !!pane && s1.rate === 3 && Math.abs(s1.cal[0] - s0.cal[0] - 100) < 1e-6 && Math.abs(s1.cal[1] - s0.cal[1] - 100) < 1e-6 && s1.light > 0 && !img1.equals(img0)
+  report('D5-06', ok, `3D pane ${pane}: quality -> sampleRate ${s0.rate} -> ${s1.rate}; shift 100 -> window ${s0.cal.map(Math.round)} -> ${s1.cal.map(Math.round)}; shade -> illumination ${s0.light} -> ${s1.light}; render changed ${!img1.equals(img0)}; menu ${JSON.stringify(menu)} (lighting ambient/diffuse/specular: no NiiVue equivalent)`)
+}
+
+const groups = { handles, mpr, layout, track, trackStudy, sr, rotate, contour, tools, pet, smoke, lens, render }
 const want = process.argv.slice(2)
 const t0 = Date.now()
 for (const [name, fn] of Object.entries(groups))
