@@ -964,10 +964,54 @@ async function render() {
   // The pane's display menu offers the same three controls.
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
   await page.locator(`[data-viewportid="${pane}"] [data-cy="niivue-display-menu-btn"]`).click({ timeout: 10000 })
+  const sliders = () => page.locator(`[data-viewportid="${pane}"]`).evaluate(e => ['ambient', 'diffuse', 'specular'].map(k => e.querySelector(`[aria-label="Volume lighting ${k}"]`)?.disabled))
   const menu = await page.locator(`[data-viewportid="${pane}"]`).evaluate(e => ({ quality: !!e.querySelector('[aria-label="Volume rendering quality"]'), shift: !!e.querySelector('[aria-label="Volume opacity shift"]'), shade: /Shade/.test(e.textContent) }))
+  menu.lightingStandard = await sliders() // disabled outside Cinematic
+  // Lighting: ambient/diffuse/specular drive the pane's 3D Cinematic terms. A
+  // few frames converge quickly, so a settled image is stable between shots.
+  const cin = id => page.evaluate(i => { const c = window.__nvOf(document.querySelector(`[data-viewportid="${i}"]`)).volumeCinematic; return [c.ambient, c.volumetricDiffuse, c.specular] }, id)
+  const others = await page.evaluate(id => [...document.querySelectorAll('[data-viewportid]')].map(e => e.dataset.viewportid).filter(v => v !== id), pane)
+  const before = await Promise.all(others.map(cin))
+  // Renderer changes go through the pane's orientation menu, as a user would.
+  const pick = async label => {
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.locator(`[data-viewportid="${pane}"] [data-cy="niivue-orientation-menu"]`).click()
+    await page.locator(`[data-viewportid="${pane}"] button:not([data-cy])`, { hasText: new RegExp(`^${label}$`) }).click()
+  }
+  await pick('3D Cinematic')
+  const btn = page.locator(`[data-viewportid="${pane}"] [data-cy="niivue-display-menu-btn"]`)
+  menu.stayedOpen = await page.locator(`[data-viewportid="${pane}"] [data-cy="niivue-display-menu"]`).count() > 0
+  if (!menu.stayedOpen) await btn.click()
+  await page.evaluate(id => { window.__nvOf(document.querySelector(`[data-viewportid="${id}"]`)).volumeCinematic = { maxFrames: 4 } }, pane)
+  // The open menu is hidden in these shots: its sliders move with each command.
+  const settled = async () => { await page.waitForTimeout(2500); return page.screenshot({ clip: box, style: '[data-cy="niivue-display-menu"]{visibility:hidden}' }) }
+  let last = await settled()
+  const lit = { stable: last.equals(await settled()) }
+  for (const [k, v] of [['ambient', 1], ['diffuse', 0], ['specular', 0]]) {
+    if (k === 'specular') {
+      // NiiVue's CT colormaps carry no specular channel (S), so the scale only
+      // shows on a transfer function that has one: ct_bones plus S.
+      await page.evaluate(id => { const nv = window.__nvOf(document.querySelector(`[data-viewportid="${id}"]`)); const c = nv.addColormap('ct_bones_s', { min: 180, max: 600, R: [0, 0, 113, 255], G: [0, 0, 109, 250], B: [0, 0, 101, 245], A: [0, 0, 100, 160], I: [0, 1, 128, 255], S: [0, 0, 255, 255] }); return nv.setVolume(0, { colormap: c }) }, pane)
+      last = await settled()
+    }
+    await run('setVolumeLighting', { viewportId: pane, options: { [k]: v } })
+    const img = await settled()
+    lit[k] = !img.equals(last)
+    last = img
+  }
+  lit.values = await cin(pane)
+  await page.screenshot({ path: `${out}nv-rows-render-lighting.png`, clip: box })
+  // The open menu follows command changes: slider values equal the state.
+  menu.sliderValues = await page.locator(`[data-viewportid="${pane}"]`).evaluate(e => ['ambient', 'diffuse', 'specular'].map(k => Number(e.querySelector(`[aria-label="Volume lighting ${k}"]`)?.value)))
+  menu.lightingCinematic = await sliders()
+  await pick('3D')
+  await pick('3D Cinematic')
+  lit.kept = JSON.stringify(await cin(pane)) === JSON.stringify(lit.values)
+  lit.local = JSON.stringify(await Promise.all(others.map(cin))) === JSON.stringify(before)
   await page.context().close()
-  const ok = menu.quality && menu.shift && menu.shade && !!pane && s1.rate === 3 && Math.abs(s1.cal[0] - s0.cal[0] - 100) < 1e-6 && Math.abs(s1.cal[1] - s0.cal[1] - 100) < 1e-6 && s1.light > 0 && !img1.equals(img0)
-  report('D5-06', ok, `3D pane ${pane}: quality -> sampleRate ${s0.rate} -> ${s1.rate}; shift 100 -> window ${s0.cal.map(Math.round)} -> ${s1.cal.map(Math.round)}; shade -> illumination ${s0.light} -> ${s1.light}; render changed ${!img1.equals(img0)}; menu ${JSON.stringify(menu)} (lighting ambient/diffuse/specular: no NiiVue equivalent)`)
+  const litOk = lit.stable && lit.ambient && lit.diffuse && lit.specular && JSON.stringify(lit.values) === '[1,0,0]' && lit.kept && lit.local && menu.lightingStandard.every(d => d === true) && menu.lightingCinematic.every(d => d === false) && JSON.stringify(menu.sliderValues) === '[1,0,0]'
+  const ok = litOk && menu.quality && menu.shift && menu.shade && !!pane && s1.rate === 3 && Math.abs(s1.cal[0] - s0.cal[0] - 100) < 1e-6 && Math.abs(s1.cal[1] - s0.cal[1] - 100) < 1e-6 && s1.light > 0 && !img1.equals(img0)
+  report('D5-06', ok, `3D pane ${pane}: quality -> sampleRate ${s0.rate} -> ${s1.rate}; shift 100 -> window ${s0.cal.map(Math.round)} -> ${s1.cal.map(Math.round)}; shade -> illumination ${s0.light} -> ${s1.light}; render changed ${!img1.equals(img0)}; menu ${JSON.stringify(menu)}; cinematic lighting ${JSON.stringify(lit)}`)
 }
 
 // ---- glass: C36 AdvancedMagnify glasses (place, move, resize, zoom list,

@@ -280,7 +280,9 @@ Do not add calibration to unrelated tools, invent a new magnifier framework, or 
   - Importing an uncalibrated outside SR resets a calibration the user set.
   - Agreement is checked only within one hydration burst.
   - Cornerstone's own x2 CalibrationLine on the D3 scout reads 277.97 -> 280.26 (observed, cause unknown). An SR it writes marks a NiiVue pane Calibrated at about 1.008.
-- **Next action:** D5-06 lighting (third stacked PR), then the R30 completion gate (repack + batch + specs).
+- **Owner 2026-11-23:** accepts the reset of a user calibration on an uncalibrated SR import, and cornerstone's CalibrationLine ratio once documented (README, #885 7d00f43b). Diffuse -> volumetricDiffuse chosen.
+- **D5-06 (2026-11-23):** mono-ohif `feat/nv-ohif-r30-lighting` b752ab12 + f617084f off main (independent of #885; local). setVolumeLighting ambient/diffuse/specular -> `volumeCinematic` ambient/volumetricDiffuse/specular, set on the pane's nv (per pane, survives renderer changes; the setter restarts refinement); display-menu sliders (0-1, step 0.1, as OHIF) enabled only in 3D Cinematic; the open menu follows nv `change` (f617084f). NiiVue defaults: ambient 0.3, volumetricDiffuse 0.5, specular 1 (VTK: from the actor). Reset View: OHIF `reset` (resetProperties + resetCamera) leaves the actor lighting; nv-ohif `resetView` leaves `volumeCinematic`: consistent. `rows.mjs render` D5-06 pass (2026-11-23 /audit P3: lighting shots hide the open menu so slider movement cannot pass them; rerun pass). Finding: NiiVue's CT colormaps have no specular channel, so Specular is inert on OHIF presets (recorded, row stays a narrowed exception). Signed off 2026-11-23: #885 merged (with upstream CalibrationLine undo fixes d34a5184, cad86f59); D5-06 rebased on main and pushed as niivue/mono#886 (1ead89a6; nv-ohif only, no Metal).
+- **Next action:** the R30 completion gate (repack + batch + specs).
 
 | Milestone | State | Notes |
 |---|---|---|
