@@ -970,7 +970,253 @@ async function render() {
   report('D5-06', ok, `3D pane ${pane}: quality -> sampleRate ${s0.rate} -> ${s1.rate}; shift 100 -> window ${s0.cal.map(Math.round)} -> ${s1.cal.map(Math.round)}; shade -> illumination ${s0.light} -> ${s1.light}; render changed ${!img1.equals(img0)}; menu ${JSON.stringify(menu)} (lighting ambient/diffuse/specular: no NiiVue equivalent)`)
 }
 
-const groups = { handles, mpr, layout, track, trackStudy, sr, rotate, contour, tools, pet, smoke, lens, render }
+// ---- glass: C36 AdvancedMagnify glasses (place, move, resize, zoom list,
+// Passive keeps, toggle off removes, a two-finger pinch places none)
+async function glass() {
+  const nv = await open('niivue-viewer')
+  const errors = []
+  nv.on('pageerror', e => errors.push(e.message.slice(0, 200)))
+  await loadSeries(nv, 'Body 3.0 CE')
+  const b = await nv.locator('[data-viewportid]').first().boundingBox()
+  const clip = { x: b.x + b.width * 0.15, y: b.y + b.height * 0.15, width: b.width * 0.7, height: b.height * 0.7 }
+  const view = () => nv.screenshot({ clip })
+  const p = [b.x + b.width * 0.4, b.y + b.height * 0.5]
+  const R = 125
+  const d = R / Math.SQRT2
+  const r = {}
+  const base = await view()
+  await tool(nv, 'AdvancedMagnify')
+  await nv.mouse.click(...p)
+  await nv.waitForTimeout(600)
+  const placed = await view()
+  r.placed = !placed.equals(base)
+  // The rim off its handles moves the glass; the right handle resizes it.
+  await drag(nv, [p[0] + d, p[1] + d], [p[0] + d + 60, p[1] + d])
+  const moved = await view()
+  r.moved = !moved.equals(placed)
+  const c = [p[0] + 60, p[1]]
+  await drag(nv, [c[0] + R, c[1]], [c[0] + R + 50, c[1]])
+  const resized = await view()
+  r.resized = !resized.equals(moved)
+  // Shift+right-click on the rim: the zoom list (1.5-5, 0.5 steps).
+  // Opened twice, at opposite rim points (the second click must not land on
+  // the open list): the second replaces the first while it still has focus.
+  const rr = (R + 50) / Math.SQRT2
+  let first
+  for (const k of [1, -1]) {
+    await nv.keyboard.down('Shift')
+    await nv.mouse.click(c[0] + k * rr, c[1] + k * rr, { button: 'right' })
+    await nv.keyboard.up('Shift')
+    await nv.waitForTimeout(500)
+    first ??= await nv.locator('[data-viewportid] select').first().elementHandle()
+  }
+  r.firstGone = !(await first.evaluate(e => e.isConnected))
+  r.lists = await nv.locator('[data-viewportid] select').count()
+  const list = nv.locator('[data-viewportid] select').first()
+  r.zooms = await list.locator('option').allTextContents().catch(() => [])
+  await list.selectOption('5').catch(() => {})
+  await nv.waitForTimeout(600)
+  const zoomed = await view()
+  r.zoomed = !zoomed.equals(resized)
+  await nv.screenshot({ path: `${out}nv-rows-glass-zoom.png` })
+  // Another tool: Passive keeps the glass; toggling the button off removes it.
+  await tool(nv, 'Length')
+  await nv.mouse.move(b.x + 5, b.y + 5)
+  await nv.waitForTimeout(600)
+  r.passiveKeeps = (await view()).equals(zoomed)
+  await tool(nv, 'AdvancedMagnify')
+  await tool(nv, 'AdvancedMagnify')
+  await nv.waitForTimeout(600)
+  const off = await view()
+  r.offRemoves = off.equals(base)
+  await nv.screenshot({ path: `${out}nv-rows-glass.png` })
+  // Two fingers on an Active pane: core's pinch zooms, no glass is placed
+  // (restoring the camera must give back the frame from before).
+  await tool(nv, 'AdvancedMagnify')
+  const cam = () => nvOfPane(nv, 0, nv => Array.from(nv.pan2Dxyzmm))
+  const cam0 = await cam()
+  const before = await view()
+  const cdp = await nv.context().newCDPSession(nv)
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 2 })
+  const t = (dx, id) => ({ x: p[0] + dx, y: p[1], id })
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [t(-30, 1)] })
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [t(-30, 1), t(30, 2)] })
+  for (let k = 1; k <= 8; k++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [t(-30 - 8 * k, 1), t(30 + 8 * k, 2)] })
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [t(-94, 1)] })
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await nv.waitForTimeout(800)
+  const cam1 = await cam()
+  r.pinchZoomed = cam1.join() !== cam0.join()
+  await nvOfPane(nv, 0, new Function('nv', `nv.pan2Dxyzmm = [${cam0}]; nv.drawScene()`))
+  await nv.waitForTimeout(600)
+  r.pinchNoGlass = (await view()).equals(before)
+  await nv.context().close()
+  r.errors = errors
+  const ok = !errors.length && r.firstGone && r.lists === 1 && r.placed && r.moved && r.resized && r.zooms.join() === '1.5,2,2.5,3,3.5,4,4.5,5' && r.zoomed && r.passiveKeeps && r.offRemoves && r.pinchZoomed && r.pinchNoGlass
+  report('C36', ok, `AdvancedMagnify on Body 3.0 CE: ${JSON.stringify(r)}; pinch camera ${cam0.map(v => +v.toFixed(2))} -> ${cam1.map(v => +v.toFixed(2))}`)
+}
+
+// ---- calib: C35 CalibrationLine x2 on both routes, reset, SR NUMs, hydration
+// Draw a CalibrationLine and enter twice the dialog's default distance.
+async function calibrate(page, factor = 2, pane = '[data-viewportid]') {
+  const b = await page.locator(pane).first().boundingBox()
+  await tool(page, 'CalibrationLine')
+  for (const [fx, fy] of [[0.3, 0.6], [0.6, 0.65]]) {
+    await page.mouse.move(b.x + b.width * fx, b.y + b.height * fy, { steps: 5 })
+    await page.mouse.click(b.x + b.width * fx, b.y + b.height * fy)
+    await page.waitForTimeout(400)
+  }
+  const input = page.locator('input[placeholder="Actual Physical distance (mm)"]').first()
+  await input.waitFor({ timeout: 15000 })
+  const shown = Number(await input.inputValue())
+  await input.fill(String(shown * factor))
+  await page.getByRole('button', { name: 'Save' }).last().click()
+  await page.waitForTimeout(1500)
+  return shown
+}
+const lengthOf = async (page, route) => pickVals(isNv(route) ? await nvRows(page) : await csRows(page)).length
+async function calibRoute(route, description) {
+  const page = await open(route)
+  const r = { route }
+  await drawLength(page)
+  await cy(page, 'prompt-begin-tracking-yes-btn').click()
+  await page.waitForTimeout(800)
+  r.before = await lengthOf(page, route)
+  r.calibShown = await calibrate(page)
+  r.after = await lengthOf(page, route)
+  // Cornerstone may rescale only measurements drawn after the calibration.
+  await drawLength(page, [[0.35, 0.3], [0.55, 0.32]])
+  r.lengths = isNv(route)
+    ? (await nvRows(page)).filter(x => x.toolName === 'Length').map(x => Number(x.length))
+    : (await csRows(page)).filter(x => x.toolName === 'Length').map(x => x.length)
+  if (isNv(route)) r.marker = Number(await page.locator('[data-calibration-scale]').first().getAttribute('data-calibration-scale').catch(() => 0))
+  await openPanel(page)
+  r.panel = (await page.locator('[data-cy^="measurement-table-row-"]').allInnerTexts()).join(' | ').replace(/\s+/g, ' ')
+  await page.screenshot({ path: `${out}${isNv(route) ? 'nv' : 'cs'}-rows-calib.png` })
+  await page.locator('button:visible').filter({ hasText: /^\s*Save\s*$/ }).click()
+  await cy(page, 'report-destination-new').click()
+  await cy(page, 'dialog-input').fill(description)
+  await cy(page, 'input-dialog-save-button').click()
+  await page.waitForTimeout(5000)
+  await page.context().close()
+  return r
+}
+// Panes of one display set share its scale; another series stays native, and
+// the scale is back when the pane returns to the calibrated series.
+async function calibScope() {
+  const r = {}
+  const markers = page => page.locator('[data-calibration-scale]').evaluateAll(e => e.map(x => Number(x.dataset.calibrationScale)))
+  const show = async (page, text) => {
+    await page.getByText(text, { exact: true }).first().dblclick()
+    await ready(page)
+  }
+  const layout = async (page, id) => {
+    await cy(page, 'Layout').click()
+    await page.waitForTimeout(500)
+    await cy(page, id).click()
+    await page.waitForTimeout(4000)
+    await ready(page)
+  }
+  const page = await open('niivue-viewer')
+  await show(page, 'Body 3.0 CE')
+  await calibrate(page)
+  r.shown = await markers(page)
+  // MPR: three panes of the calibrated display set.
+  await layout(page, 'MPR')
+  r.mpr = await markers(page)
+  r.mprPanes = await page.locator('[data-viewportid]').count()
+  await page.screenshot({ path: `${out}nv-rows-calib-mpr.png` })
+  await layout(page, 'Layout-0-0')
+  await show(page, '2.0')
+  r.swapped = await markers(page)
+  await show(page, 'Body 3.0 CE')
+  r.back = await markers(page)
+  await page.context().close()
+  return r
+}
+// An ROI-only report (no Length to carry the scale) restores it from area.
+async function calibRoi(description) {
+  const page = await open('niivue-viewer')
+  await drawLength(page, [[0.4, 0.55], [0.6, 0.7]], 'RectangleROI')
+  await cy(page, 'prompt-begin-tracking-yes-btn').click()
+  await page.waitForTimeout(800)
+  const native = pickVals(await nvRows(page)).area
+  await calibrate(page)
+  const saved = pickVals(await nvRows(page)).area
+  await openPanel(page)
+  await page.locator('button:visible').filter({ hasText: /^\s*Save\s*$/ }).click()
+  await cy(page, 'report-destination-new').click()
+  await cy(page, 'dialog-input').fill(description)
+  await cy(page, 'input-dialog-save-button').click()
+  await page.waitForTimeout(5000)
+  await page.context().close()
+  const back = await open('niivue-viewer')
+  await back.getByText(description, { exact: true }).first().dblclick()
+  await cy(back, 'yes-hydrate-btn').click({ timeout: 60000 })
+  await back.waitForTimeout(6000)
+  const rows = (await nvRows(back)).filter(x => x.toolName === 'RectangleROI').map(x => Number(x.area))
+  const marker = Number(await back.locator('[data-calibration-scale]').first().getAttribute('data-calibration-scale').catch(() => 0))
+  await back.context().close()
+  return { native, saved, rows, marker }
+}
+// Reset returns measurements to native mm and drops the marker (OHIF's Save
+// swaps the pane to its SR viewport, so this runs on its own page).
+async function calibReset() {
+  const page = await open('niivue-viewer')
+  await drawLength(page)
+  await cy(page, 'prompt-begin-tracking-yes-btn').click()
+  await page.waitForTimeout(800)
+  const before = await lengthOf(page, 'niivue-viewer')
+  await calibrate(page)
+  const after = await lengthOf(page, 'niivue-viewer')
+  await cy(page, 'calibration-reset').click()
+  await page.waitForTimeout(1000)
+  const r = { before, after, reset: await lengthOf(page, 'niivue-viewer'), marker: await page.locator('[data-calibration-scale]').count() }
+  await page.context().close()
+  return r
+}
+// Hydrate an SR, recording the rows OHIF makes before a NiiVue pane adopts them.
+async function hydrateRows(route, description) {
+  const page = await open(route)
+  await page.evaluate(() => {
+    const ms = window.services.measurementService
+    window.__hyd = []
+    for (const ev of [ms.EVENTS.MEASUREMENT_ADDED, ms.EVENTS.RAW_MEASUREMENT_ADDED])
+      ms.subscribe(ev, ({ measurement: m }) => window.__hyd.push({ toolName: m.toolName, source: m.source?.name, data: JSON.parse(JSON.stringify(m.data ?? {})) }))
+  })
+  await page.getByText(description, { exact: true }).first().dblclick()
+  await cy(page, 'yes-hydrate-btn').click({ timeout: 60000 })
+  await page.waitForTimeout(6000)
+  const added = await page.evaluate(() => window.__hyd)
+  const r = { route, nums: added.filter(m => m.source !== 'NiiVue' && m.toolName === 'Length').map(m => Object.values(m.data)[0]?.length) }
+  r.lengths = isNv(route)
+    ? (await nvRows(page)).filter(x => x.toolName === 'Length').map(x => Number(x.length))
+    : (await csRows(page)).filter(x => x.toolName === 'Length').map(x => x.length)
+  if (isNv(route)) r.marker = Number(await page.locator('[data-calibration-scale]').first().getAttribute('data-calibration-scale').catch(() => 0))
+  await page.screenshot({ path: `${out}${isNv(route) ? 'nv' : 'cs'}-rows-calib-hydrated.png` })
+  await page.context().close()
+  return r
+}
+async function calib() {
+  const stamp = Date.now()
+  const near = (a, b) => Math.abs(a / b - 1) <= 1e-3
+  const cs = await calibRoute('viewer', `calib-cs-${stamp}`)
+  const nv = await calibRoute('niivue-viewer', `calib-nv-${stamp}`)
+  const rs = await calibReset()
+  const roi = await calibRoi(`calib-roi-${stamp}`)
+  const sc = await calibScope()
+  const nvBack = await hydrateRows('niivue-viewer', `calib-nv-${stamp}`)
+  const csBack = await hydrateRows('viewer', `calib-nv-${stamp}`)
+  const ok =
+    near(nv.after, 2 * nv.before) && near(nv.marker, 2) && /mm User/.test(nv.panel) && sc.mpr.length >= 3 && sc.mpr.every(m => near(m, 2)) && sc.shown.length === 1 && sc.swapped.length === 0 && sc.back.length === 1 && near(sc.back[0], 2) && near(roi.saved, 4 * roi.native) && roi.rows.length === 1 && near(roi.rows[0], roi.saved) && near(roi.marker, 2) && near(rs.after, 2 * rs.before) && near(rs.reset, rs.before) && rs.marker === 0 &&
+    nvBack.nums.length === nv.lengths.length && nvBack.lengths.length === nv.lengths.length && nvBack.nums.every((n, i) => near(n, nv.lengths[i])) && near(nvBack.marker, 2) && nvBack.lengths.every((l, i) => near(l, nv.lengths[i]))
+  report('C35', ok,
+    `NiiVue: Length ${nv.before.toFixed(2)} -> x2 calibration (dialog default ${nv.calibShown}) -> ${nv.after.toFixed(2)}, marker ${nv.marker}, panel "${nv.panel}", Reset: ${rs.before.toFixed(2)} -> ${rs.after.toFixed(2)} -> ${rs.reset.toFixed(2)}, markers after ${rs.marker}. ROI-only SR: area ${roi.native.toFixed(1)} -> x2 -> ${roi.saved.toFixed(1)}, re-import ${roi.rows.map(a => a.toFixed(1))} with marker ${roi.marker}. MPR (${sc.mprPanes} panes, one display set): markers ${sc.mpr.map(m => m.toFixed(3))}; calibrated Body 3.0 CE in 1x1, swap to 2.0 and back: markers ${sc.shown.length} -> ${sc.swapped.length} -> ${sc.back.length}. ` +
+    `SR NUMs ${nvBack.nums.map(n => n.toFixed(2))} (drawn ${nv.lengths.map(n => n.toFixed(2))}); NiiVue re-import: marker ${nvBack.marker}, Lengths ${nvBack.lengths.map(n => n.toFixed(2))}; cornerstone re-import (recomputes from geometry): ${csBack.lengths.map(n => n?.toFixed(2))}. ` +
+    `Cornerstone reference: existing Length ${cs.before.toFixed(2)} -> ${cs.after.toFixed(2)} after its x2 calibration (dialog default ${cs.calibShown}); Lengths then ${cs.lengths.map(n => n?.toFixed(2))}; panel "${cs.panel}"`)
+}
+
+const groups = { handles, mpr, layout, track, trackStudy, sr, rotate, contour, tools, pet, smoke, lens, render, calib, glass }
 const want = process.argv.slice(2)
 const t0 = Date.now()
 for (const [name, fn] of Object.entries(groups))
