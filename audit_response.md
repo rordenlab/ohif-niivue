@@ -48,3 +48,13 @@ Narrow-ring fix (mono). rows.mjs full run: D3-03 and S3 fail, pre-existing (S3 f
 ## R29 round 4 (mono audit)
 
 Off-plane rule (mono). contour 27/27, seg 12/12, quant d6save, D4 probe pass. Logs e2e/out/*-rt4*-20261121.log.
+
+## Response: R30 final-check rig record (2026-11-23)
+
+- **P2 M8 spec passes attributed to NiiVue: agreed, fixed.** All nine call `visitStudy(page, uid, 'segmentation')`; the helper swaps only `viewer`, so the 48/48 are cornerstone results. `e2e/specs-skip.txt` is restored; the D1-21 scorecard row and the plan's gate record no longer cite them (contour.mjs 27/27 stays the D1-21..23 evidence). Checked the rest of the NiiVue-labelled run: only WindowLevelOverlayText's TMTV test bypasses the swap (already recorded as cornerstone), so 38/52 stands. Routing the M8 specs to NiiVue is separate work.
+- **Gap: S3 probe not in the logs:** agreed; recorded as a session probe whose script was not kept.
+- **Gap: cine rate run-dependent:** agreed; the plan now says 24 fps in the gate run, 8.7 fps alone.
+
+## Response: R30 record corrections re-review (2026-11-23)
+
+- No findings; acknowledged. Also updated CLAUDE.md and the plan: the ohif-m9 clones are deleted (owner request), `~/src/Viewers` stays the read-only reference. Committed and pushed with the gate record.
