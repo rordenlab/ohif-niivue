@@ -186,12 +186,20 @@ async function run(route, prefix) {
   // W/L drag in ctAxial (primary tool W/L): fusion follows, PT does not.
   const ct = result.step2.find(p => p.id === 'ctAxial')
   if (ct) {
-    await page.mouse.move(ct.center[0], ct.center[1])
-    await page.mouse.down()
-    await page.mouse.move(ct.center[0] + 80, ct.center[1] + 40, { steps: 10 })
-    await page.mouse.up()
-    await page.waitForTimeout(1000)
-    const after = await panes(page)
+    // cornerstone has no loaded marker: a drag while its 4D volumes stream is
+    // ignored, so retry until the window responds (up to 30 s).
+    let after
+    for (let tries = 0; tries < (prefix === 'cs' ? 6 : 1); tries++) {
+      if (tries) await page.waitForTimeout(5000)
+      await page.mouse.move(ct.center[0], ct.center[1])
+      await page.mouse.down()
+      await page.mouse.move(ct.center[0] + 80, ct.center[1] + 40, { steps: 10 })
+      await page.mouse.up()
+      await page.waitForTimeout(1000)
+      after = await panes(page)
+      result.wlTries = tries + 1
+      if (after.find(p => p.id === 'ctAxial')?.wl !== ct.wl) break
+    }
     const wl = id => after.find(p => p.id === id)?.wl
     const was = id => result.step2.find(p => p.id === id)?.wl
     result.wl = { ctAxial: [was('ctAxial'), wl('ctAxial')], fusionAxial: [was('fusionAxial'), wl('fusionAxial')], ptAxial: [was('ptAxial'), wl('ptAxial')] }

@@ -63,7 +63,7 @@ patchFile('platform/app/.webpack/webpack.pwa.js', `      static: [
         {
           directory: '../../testdata',`)
 patchFile('tests/utils/visitStudy.ts', "const mode = options.mode || 'viewer';",
-  "const mode = (options.mode || 'viewer') === 'viewer' ? process.env.OHIF_VIEWER_MODE || 'viewer' : options.mode;")
+  "const requestedMode = options.mode || 'viewer';\n  // Rig: OHIF_VIEWER_MODE routes 'viewer' specs, OHIF_SEGMENTATION_MODE 'segmentation' ones.\n  const mode = requestedMode === 'viewer' ? process.env.OHIF_VIEWER_MODE || 'viewer' : requestedMode === 'segmentation' ? process.env.OHIF_SEGMENTATION_MODE || 'segmentation' : requestedMode;")
 patchFile('tests/utils/checkForScreenshot.ts', '      await expect(locator).toHaveScreenshot(screenshotPath, {',
   `      if (process.env.OHIF_SCREENSHOTS === 'record') {
         await locator.screenshot({ path: path.join(testOutputDir, screenshotPath), clip, fullPage });

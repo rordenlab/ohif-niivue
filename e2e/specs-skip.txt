@@ -1,7 +1,9 @@
 # OHIF specs the full NiiVue run skips until their milestone (file names;
 # '#' comments). Remove a group when its milestone starts. The cornerstone
 # route always runs everything.
-# M8: segmentation editing and contour segmentation
+# M8: segmentation editing and contour segmentation. These visit /segmentation
+# (cornerstone); OHIF_SEGMENTATION_MODE=niivue-viewer routes them to NiiVue, where
+# they pass 1/48: they read cornerstone's SVG layer (scorecard: Spec mapping).
 BSplineContourSegmentation.spec.ts
 CatmullRomSplineContourSegmentation.spec.ts
 ContourSegmentationFillOutlineOpacity.spec.ts

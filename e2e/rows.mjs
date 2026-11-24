@@ -463,6 +463,8 @@ async function track() {
 async function trackStudyRun(route) {
   const D4 = require('../scripts/studies.json').D4
   const page = await open(route, `,${D4}`)
+  // Two studies open on D4's CT first: track a D3 series, then draw on D4.
+  await loadSeries(page, 'Body 3.0 CE')
   await drawLength(page)
   await cy(page, 'prompt-begin-tracking-yes-btn').click()
   await page.waitForTimeout(1500)
@@ -661,6 +663,37 @@ async function contour() {
       await page.context().close()
     }
   }
+  // OHIF's Spline/Livewire specs: Escape or Backspace cancels an in-progress
+  // contour, and the viewport still draws afterwards (they assert on SVG).
+  await check('C30-cancel', async () => {
+    const out = {}
+    for (const id of ['SplineROI', 'LivewireContour'])
+      for (const key of ['Escape', 'Backspace', 'menu']) {
+        const page = await open('niivue-viewer')
+        await ready(page)
+        const b = await page.locator('[data-viewportid]').first().boundingBox()
+        await tool(page, id)
+        for (const [fx, fy] of RING.slice(0, 3)) {
+          await page.mouse.move(b.x + b.width * fx, b.y + b.height * fy, { steps: 4 })
+          await page.mouse.click(b.x + b.width * fx, b.y + b.height * fy)
+          await page.waitForTimeout(250)
+        }
+        const during = await nvOfPane(page, 0, nv => nv.isAnnotationInProgress)
+        if (key === 'menu') {
+          // Right-click, then the annotation context menu's Delete.
+          await page.mouse.click(b.x + b.width * 0.6, b.y + b.height * 0.55, { button: 'right' })
+          await page.locator('[data-cy="context-menu-item"]').filter({ hasText: 'Delete' }).first().click({ timeout: 5000 })
+        } else await page.keyboard.press(key)
+        await page.waitForTimeout(500)
+        const left = await nvOfPane(page, 0, nv => nv.annotations.length + (nv.isAnnotationInProgress ? 1 : 0))
+        await drawContour(page, id)
+        const area = Number((await nvRows(page)).find(x => x.toolName === id)?.area)
+        out[`${id} ${key}`] = { during: !!during, left, area: Math.round(area) }
+        await page.context().close()
+      }
+    const ok = Object.values(out).every(o => o.during && o.left === 0 && o.area > 0)
+    return [ok, `three clicks, cancel, then a full contour: ${JSON.stringify(out)}`]
+  })
   for (const row of Object.keys(tools)) {
     const { 'niivue-viewer': nv, viewer: cs } = vals[row]
     report(row, nv > 0 && cs > 0 && Math.abs(nv - cs) <= 0.01 * cs, `${tools[row]} area nv ${nv} cs ${cs} mm2 (${((100 * (nv - cs)) / cs).toFixed(2)}%)`)
@@ -861,17 +894,24 @@ async function smoke() {
       await tool(page, 'WindowLevel')
       await drag(page, c, [c[0] + 50, c[1] + 50])
       const s1 = await st()
+      // Each wheel step, the first included, moves the slice its own way.
       await page.mouse.move(...c)
-      await page.mouse.wheel(0, 300)
-      await page.waitForTimeout(800)
+      const zs = [s1.z]
+      for (const dy of [300, 300, -300]) {
+        await page.mouse.wheel(0, dy)
+        await page.waitForTimeout(800)
+        zs.push((await st()).z)
+      }
+      const dz = zs.slice(1).map((z, i) => z.reduce((sum, v, k) => sum + v - zs[i][k], 0))
       const s2 = await st()
       await tool(page, 'Zoom')
       await drag(page, c, [c[0], c[1] - 60])
       const s3 = await st()
       await page.screenshot({ path: `${out}nv-rows-smoke-${row}.png` })
       await page.context().close()
-      const wl = s1.cal.join() !== s0.cal.join(), scroll = s2.z.join() !== s1.z.join(), zoom = s3.zoom !== s2.zoom
-      return [wl && scroll && zoom, `${route} ${study} pane ${id}: W/L ${s0.cal} -> ${s1.cal}; wheel moved ${scroll}; zoom ${s2.zoom} -> ${s3.zoom}`]
+      const wl = s1.cal.join() !== s0.cal.join(), zoom = s3.zoom !== s2.zoom
+      const scroll = dz.every(d => d !== 0) && Math.sign(dz[0]) === Math.sign(dz[1]) && Math.sign(dz[2]) === -Math.sign(dz[0])
+      return [wl && scroll && zoom, `${route} ${study} pane ${id}: W/L ${s0.cal} -> ${s1.cal}; wheel steps ${dz.map(d => d.toFixed(4))} (each moves, last reverses: ${scroll}); zoom ${s2.zoom} -> ${s3.zoom}`]
     })
 }
 
