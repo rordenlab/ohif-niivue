@@ -72,6 +72,9 @@ window.config = {
   },
   // ----------------------------------------------------------------------------
   showStudyList: true,
+  // Pages loaded at .../idc open SEG, RTSTRUCT and SR without asking, as IDC's
+  // own OHIF; the local mirror's specs test the prompts. Fixed at page load.
+  disableConfirmationPrompts: /\/idc\/?$/.test(window.location.pathname),
   investigationalUseDialog: { option: 'never' }, // rig: keep screenshots clear
   // some windows systems have issues with more than 3 web workers
   maxNumberOfWebWorkers: 3,

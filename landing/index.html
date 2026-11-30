@@ -17,7 +17,12 @@
   h2 { font-size: 15px; margin: 32px 0 8px; color: var(--muted); font-weight: 600; }
   ul { margin: 0; padding-left: 18px; }
   li a { color: var(--link); }
-  code { color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 6px 12px 6px 0; border-bottom: 1px solid var(--panel); }
+  th { color: var(--muted); font-weight: 600; }
+  td a { color: var(--link); margin-right: 8px; }
+  form { margin: 16px 0; }
+  code { overflow-wrap: anywhere; color: var(--muted); }
 </style>
 </head>
 <body>
@@ -35,10 +40,25 @@
       IDC's public DICOMweb proxy (online). Volumes and SEGs load from IDC's S3.
     </a>
   </div>
-  <h2>Open a study directly</h2>
+  <h2>Imaging Data Commons examples (online)</h2>
+  <table>
+    <tr><th>Dataset</th><th>Collection</th><th>Open in</th></tr>
+    <tr><td>CT + TotalSegmentator, lung kernel</td><td>NLST</td><td><a data-expect="seg" href="/ohif/niivue-viewer/idc?StudyInstanceUIDs=1.2.840.113654.2.55.187766322555605983451267194286230980878&amp;SeriesInstanceUIDs=1.2.840.113654.2.55.122344168497038128022524906545138736420,1.2.276.0.7230010.3.1.3.313263360.20363.1706320514.804396&amp;initialSeriesInstanceUID=1.2.276.0.7230010.3.1.3.313263360.20363.1706320514.804396">NiiVue</a> <a href="https://viewer.imaging.datacommons.cancer.gov/v3/viewer/?StudyInstanceUIDs=1.2.840.113654.2.55.187766322555605983451267194286230980878">OHIF</a> <a href="https://pieper.github.io/SlicerRAD-IDC/?StudyInstanceUIDs=1.2.840.113654.2.55.187766322555605983451267194286230980878">SlicerRAD</a></td></tr>
+    <tr><td>CT + TotalSegmentator, standard kernel</td><td>NLST</td><td><a data-expect="seg" href="/ohif/niivue-viewer/idc?StudyInstanceUIDs=1.2.840.113654.2.55.187766322555605983451267194286230980878&amp;SeriesInstanceUIDs=1.2.840.113654.2.55.97114726565566537928831413367474015470,1.2.276.0.7230010.3.1.3.313263360.40027.1706310312.485948&amp;initialSeriesInstanceUID=1.2.276.0.7230010.3.1.3.313263360.40027.1706310312.485948">NiiVue</a> <a href="https://viewer.imaging.datacommons.cancer.gov/v3/viewer/?StudyInstanceUIDs=1.2.840.113654.2.55.187766322555605983451267194286230980878">OHIF</a> <a href="https://pieper.github.io/SlicerRAD-IDC/?StudyInstanceUIDs=1.2.840.113654.2.55.187766322555605983451267194286230980878">SlicerRAD</a></td></tr>
+    <tr><td>H&amp;E slide, JPEG</td><td>CPTAC-LUAD</td><td><a data-expect="slide" href="/ohif/niivue-viewer/idc?StudyInstanceUIDs=2.25.11321499043287739942958746184768363349">NiiVue</a> <a href="https://viewer.imaging.datacommons.cancer.gov/slim/studies/2.25.11321499043287739942958746184768363349">Slim</a></td></tr>
+    <tr><td>H&amp;E slide, JPEG 2000</td><td>CATCH</td><td><a data-expect="slide" href="/ohif/niivue-viewer/idc?StudyInstanceUIDs=2.25.19454760007169100657755148757857609085">NiiVue</a> <a href="https://viewer.imaging.datacommons.cancer.gov/slim/studies/2.25.19454760007169100657755148757857609085">Slim</a></td></tr>
+    <tr><td>Multiplexed fluorescence, 3 channels</td><td>HTAN-OHSU</td><td><a data-expect="slide" href="/ohif/niivue-viewer/idc?StudyInstanceUIDs=2.25.56219147941526607962658668060030231728&amp;SeriesInstanceUIDs=1.3.6.1.4.1.5962.99.1.2000002781.2080371485.1655562444509.4.0">NiiVue</a> <a href="https://viewer.imaging.datacommons.cancer.gov/slim/studies/2.25.56219147941526607962658668060030231728">Slim</a></td></tr>
+    <tr><td>Uncompressed fluorescence slide (not supported)</td><td>HTAN-OHSU</td><td><a data-expect="refused" href="/ohif/niivue-viewer/idc?StudyInstanceUIDs=2.25.56219147941526607962658668060030231728&amp;SeriesInstanceUIDs=1.3.6.1.4.1.5962.99.1.1999891937.339225835.1655562333665.4.0">NiiVue</a> <a href="https://viewer.imaging.datacommons.cancer.gov/slim/studies/2.25.56219147941526607962658668060030231728">Slim</a></td></tr>
+    <tr><td>Breast MR (CC BY-NC)</td><td>Duke</td><td><a data-expect="volume" href="/ohif/niivue-viewer/idc?StudyInstanceUIDs=1.3.6.1.4.1.14519.5.2.1.186051521067863971269584893740842397538&amp;SeriesInstanceUIDs=1.3.6.1.4.1.14519.5.2.1.175414966301645518238419021688341658582">NiiVue</a> <a href="https://viewer.imaging.datacommons.cancer.gov/v3/viewer/?StudyInstanceUIDs=1.3.6.1.4.1.14519.5.2.1.186051521067863971269584893740842397538">OHIF</a> <a href="https://pieper.github.io/SlicerRAD-IDC/?StudyInstanceUIDs=1.3.6.1.4.1.14519.5.2.1.186051521067863971269584893740842397538">SlicerRAD</a></td></tr>
+    <tr><td>Breast MR (its FRACTIONAL SEG is not supported)</td><td>NACT pilot</td><td><a data-expect="volume" href="/ohif/niivue-viewer/idc?StudyInstanceUIDs=1.3.6.1.4.1.14519.5.2.1.7695.2311.106039727348255984980483774237&amp;SeriesInstanceUIDs=1.3.6.1.4.1.14519.5.2.1.7695.2311.199207059153587286810160335300,1.3.6.1.4.1.14519.5.2.1.7695.2311.230378240269972963231696070064">NiiVue</a> <a href="https://viewer.imaging.datacommons.cancer.gov/v3/viewer/?StudyInstanceUIDs=1.3.6.1.4.1.14519.5.2.1.7695.2311.106039727348255984980483774237">OHIF</a> <a href="https://pieper.github.io/SlicerRAD-IDC/?StudyInstanceUIDs=1.3.6.1.4.1.14519.5.2.1.7695.2311.106039727348255984980483774237">SlicerRAD</a></td></tr>
+  </table>
+  <form action="/ohif/niivue-viewer/idc">
+    <label>Any IDC study <input name="StudyInstanceUIDs" required pattern="[0-9.]+" size="48" placeholder="StudyInstanceUID"></label>
+    <button>Open in NiiVue</button>
+  </form>
+  <p class="lead">NiiVue links use IDC's own OHIF parameters: <code>/ohif/niivue-viewer/idc?StudyInstanceUIDs=&lt;uid&gt;[&amp;SeriesInstanceUIDs=&lt;uid&gt;,&lt;uid&gt;][&amp;initialSeriesInstanceUID=&lt;SEG uid&gt;]</code>. The last opens a segmentation over its image. Volumes and segmentations load from IDC's public S3 buckets, slide tiles from its DICOMweb proxy.</p>
+  <h2>Open a local study directly</h2>
   <ul>
-    <li><a href="/ohif/niivue-viewer/idc?StudyInstanceUIDs=1.2.840.113654.2.55.187766322555605983451267194286230980878">IDC: NLST CT + TotalSegmentator SEG</a></li>
-    <li><a href="/ohif/niivue-viewer/idc?StudyInstanceUIDs=2.25.11321499043287739942958746184768363349">IDC: CPTAC-LUAD H&amp;E slide</a></li>
     <li><a href="/ohif/niivue-viewer/ohif?StudyInstanceUIDs=1.3.12.2.1107.5.2.32.35162.30000015050317233592200000046">Local: MR brain for contour segmentation</a> (open the Contour panel, add a segmentation, draw with freehand, spline or live wire)</li>
   </ul>
   <h2>Notes</h2>

@@ -15,7 +15,7 @@ Cadence is break-fast (plan **Test cadence**): unit tests + typecheck while work
 ## Prerequisites
 
 - `~/src/Viewers` clone (contains commit `f4a15ef911`); override with `VIEWERS_REPO`.
-- `~/src/mono-ohif` worktree of mono on `ohif/integration` (`git -C ~/src/mono worktree add ~/src/mono-ohif ohif/integration`); override with `MONO`.
+- `~/src/mono-ohif` worktree of mono on `ohif/integration` (`git -C ~/src/mono worktree add ~/src/mono-ohif ohif/integration`); override with `MONO`. To pack main instead (with `~/src/mono` on main; builds its committed HEAD there, refuses a dirty tree): `MONO=~/src/mono sh scripts/repack.sh niivue uikit nv-ext-tile nv-ext-drawing nv-ohif`.
 - node, bun (mono builds/packs), pnpm 12.8.1 via `npx -y pnpm@12.8.1` (no global install).
 
 ## Quick start
@@ -86,6 +86,8 @@ Why: OHIF consumes packed tarballs, not symlinks (bundled duplicates break float
 ## Imaging Data Commons (online)
 
 `config/niivue4ohif.js` also defines data source `idc` (IDC's public DICOMweb proxy, IDC's own OHIF settings). The offline mirror stays the default.
-- With `scripts/dev.sh`, the landing page `http://localhost:3100/` links both study lists (`/ohif/?datasources=ohif`, `/ohif/?datasources=idc`) and example studies; OHIF's own picker is at `/ohif/datasources`; open a study from the row's "..." menu (Launch Workflow -> NiiVue Viewer). The proxy returns no modalities or instance counts, so those columns are empty/NaN.
+- With `scripts/dev.sh`, the landing page `http://localhost:3100/` lists the [niivue.github.io/idc](https://niivue.github.io/idc/) examples (volumes and SEGs beside IDC's OHIF and SlicerRAD, slides beside Slim), takes any IDC study UID, and links both study lists (`/ohif/?datasources=ohif`, `/ohif/?datasources=idc`) and a local example study; OHIF's own picker is at `/ohif/datasources`; open a study from the row's "..." menu (Launch Workflow -> NiiVue Viewer). The proxy returns no modalities or instance counts, so those columns are empty/NaN.
 - A study directly: `http://localhost:3100/ohif/niivue-viewer/idc?StudyInstanceUIDs=<uid>` (`/niivue-viewer/idc?...` on a root-served OHIF) (a viewer route takes the source from the path). Examples: CT + TotalSegmentator SEG `1.2.840.113654.2.55.187766322555605983451267194286230980878`; H&E slide `2.25.11321499043287739942958746184768363349`.
+- Narrow a study with `&SeriesInstanceUIDs=<uid>,<uid>`; open a SEG over its image with `&initialSeriesInstanceUID=<SEG uid>` (a page loaded at `.../idc` skips the hydrate prompts, as IDC's OHIF does; set once per page load, so a study opened from the list still asks). A slide's optical paths, when stored in separate instances, are separate entries in the study panel.
+- `node e2e/idc.mjs [n ...]` opens the landing page's examples live, one at a time (`n` is the row, from 0; `BROWSER=webkit` for WebKit; needs `scripts/dev.sh`). Online and quota'd: run it by hand, never in a gate.
 - nv-ohif fetches IDC volume and SEG series from IDC's public S3 (SQL index lookup); slides tile over the proxy. The proxy is quota'd: interactive use only.
