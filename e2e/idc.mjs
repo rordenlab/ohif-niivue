@@ -50,9 +50,8 @@ for (const { i, href, expect, title } of examples) {
   })
   const t0 = Date.now()
   await page.goto(href, { timeout: 120000 })
-  const refusal = page.getByText('native (uncompressed) pixel data')
   const pane = page.locator('[data-viewportid][data-loaded]')
-  await (expect === 'refused' ? refusal : pane).first().waitFor({ timeout: 60000 }).catch(() => {})
+  await pane.first().waitFor({ timeout: 60000 }).catch(() => {})
   const seconds = (Date.now() - t0) / 1000
   await page.waitForTimeout(8000)
   const loaded = (await pane.count()) > 0
@@ -61,7 +60,8 @@ for (const { i, href, expect, title } of examples) {
   if (expect === 'seg') {
     const rows = page.locator('[data-cy="data-row"]')
     if (!(await rows.count())) await page.locator('[data-cy="panelSegmentationWithToolsLabelMap-btn"]').first().click().catch(() => {})
-    await page.waitForTimeout(1500)
+    // The SEG (89 MB) may still be loading after its CT shows.
+    await rows.nth(1).waitFor({ timeout: 120000 }).catch(() => {})
     segments = await rows.count()
   }
   if (expect === 'slide' && loaded) colours = await drawnColours(page)
@@ -72,7 +72,6 @@ for (const { i, href, expect, title } of examples) {
     volume: isVolume,
     seg: isVolume && segments > 1,
     slide: loaded && n.frames > 0 && colours > 16 && !n.frameTypes[LOSSLESS_JPEG] && !n.frameTypes.unknown,
-    refused: !loaded && (await refusal.count()) > 0,
   }[expect]
   failed ||= !pass
   console.log(JSON.stringify({ i, title, expect, pass, loaded, seconds, ...n, segments, colours, text: text.replace(/\s+/g, ' ').slice(0, 200), problems: problems.slice(0, 5) }))
