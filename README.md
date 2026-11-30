@@ -83,6 +83,15 @@ Why: OHIF consumes packed tarballs, not symlinks (bundled duplicates break float
 | `tarballs/` | packed mono packages (generated; repack keeps the newest per package) |
 | `viewers/` | generated Viewers worktree (gitignored) |
 
+## Public site
+
+https://rordenlab.github.io/ohif-niivue/ is the landing page and a production build of OHIF for IDC data only: no local mirror, no study list, no URL customizations. Link format: `https://rordenlab.github.io/ohif-niivue/ohif/niivue-viewer/idc?StudyInstanceUIDs=<uid>` plus the options below. Other OHIF routes also open, through `404.html` (HTTP status 404).
+
+1. `sh scripts/repack.sh ...` and the gate, then stop the dev server.
+2. `sh scripts/pages.sh` builds `site/ohif-niivue/` from the installed packages (`versions.txt` lists them).
+3. Serve `site/` with `/niivue-viewer/idc` mapped to `idc.html` and run `RIG_URL=<base>/ohif-niivue/ohif node e2e/idc.mjs`.
+4. `sh scripts/pages.sh --push` replaces the `gh-pages` branch (one commit, deploy output only; work stays on `main`). Run `e2e/idc.mjs` on the live site.
+
 ## Imaging Data Commons (online)
 
 `config/niivue4ohif.js` also defines data source `idc` (IDC's public DICOMweb proxy, IDC's own OHIF settings). The offline mirror stays the default.

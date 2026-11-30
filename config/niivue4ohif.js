@@ -26,6 +26,10 @@
 const IDC_PROXY =
   'https://proxy.imaging.datacommons.cancer.gov/current/viewer-only-no-downloads-see-tinyurl-dot-com-slash-3j3d9jyp/dicomWeb'
 
+// The public build (scripts/pages.sh): IDC only, no study list (the proxy is
+// quota'd) and no URL customizations, as IDC's own OHIF.
+const IS_PUBLIC = /^\/ohif-niivue\//.test(window.PUBLIC_URL)
+
 window.config = {
   name: 'niivue4ohif',
   // OHIF under PUBLIC_URL (scripts/dev.sh: /ohif/, with the rig's landing page at /).
@@ -37,7 +41,7 @@ window.config = {
   extensions: [],
   modes: [],
   // /datasources: a page listing the data sources (local mirror, IDC).
-  customizationService: ['@ohif/extension-default.customizationModule.datasources'],
+  customizationService: IS_PUBLIC ? [] : ['@ohif/extension-default.customizationModule.datasources'],
 
   // --- URL-driven customizations (?customization=) ----------------------------
   // OFF by default. To allow loading customization data files from the URL, set
@@ -53,7 +57,7 @@ window.config = {
   // },
   // The rig serves OHIF's bundled customizations only: seg.mjs compares the NiiVue
   // viewer with /viewer?customization=segmentation/segmentationEditing.
-  customizationUrlPrefixes: { default: './customizations/' },
+  customizationUrlPrefixes: IS_PUBLIC ? undefined : { default: './customizations/' },
   // ----------------------------------------------------------------------------
 
   // --- Native ("next") Generic Viewport --------------------------------------
@@ -71,11 +75,12 @@ window.config = {
     // viewportRendering: 'auto',
   },
   // ----------------------------------------------------------------------------
-  showStudyList: true,
+  showStudyList: !IS_PUBLIC,
   // Pages loaded at .../idc open SEG, RTSTRUCT and SR without asking, as IDC's
   // own OHIF; the local mirror's specs test the prompts. Fixed at page load.
-  disableConfirmationPrompts: /\/idc\/?$/.test(window.location.pathname),
-  investigationalUseDialog: { option: 'never' }, // rig: keep screenshots clear
+  disableConfirmationPrompts: IS_PUBLIC || /\/idc\/?$/.test(window.location.pathname),
+  // rig: keep screenshots clear; the public build keeps OHIF's notice.
+  investigationalUseDialog: IS_PUBLIC ? undefined : { option: 'never' },
   // some windows systems have issues with more than 3 web workers
   maxNumberOfWebWorkers: 3,
   // below flag is for performance reasons, but it might not work for all servers
@@ -97,7 +102,7 @@ window.config = {
   // `dangerouslyUseDynamicConfig` (load configuration from a `configUrl` query
   // parameter) is intentionally left OFF in the secure default build. See
   // config/dev.js for the documented shape.
-  defaultDataSourceName: 'ohif',
+  defaultDataSourceName: IS_PUBLIC ? 'idc' : 'ohif',
   dataSources: [
     {
       // Read-only public demo server. Replace with your own DICOMweb server.
@@ -167,7 +172,7 @@ window.config = {
     //   - dicomjson:     loads metadata from an arbitrary `?url=` (gate with
     //                    `dangerouslyAllowedOriginsForAuthenticatedEnvironments`).
     //   - dicomwebproxy: delegating proxy driven by `?url=`.
-  ],
+  ].filter(source => !IS_PUBLIC || source.sourceName === 'idc'),
   httpErrorHandler: error => {
     // This is 429 when rejected from the public idc sandbox too often.
     console.warn(error.status);

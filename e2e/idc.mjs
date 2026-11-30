@@ -6,7 +6,7 @@
 import { createRequire } from 'node:module'
 const require = createRequire(new URL('../viewers/package.json', import.meta.url))
 const pw = require('@playwright/test')
-const root = new URL(process.env.RIG_URL ?? 'http://localhost:3100/ohif').origin
+const root = (process.env.RIG_URL ?? 'http://localhost:3100/ohif').replace(/\/ohif\/?$/, '')
 const pick = process.argv.slice(2).map(Number)
 const name = process.env.BROWSER === 'webkit' ? 'webkit' : 'chromium'
 const browser = await pw[name].launch(name === 'chromium' ? { args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] } : {})
