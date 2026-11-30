@@ -298,8 +298,9 @@ Do not add calibration to unrelated tools, invent a new magnifier framework, or 
   - Not checked: real Safari; optical paths 1 and 2 at full size; a multi-plane SR in the browser; a real Orthanc server.
   - Audit decisions: `~/src/mono-ohif/audit_response.md` (last two sections). Out of scope: separate planes without ZOffset index as one slide (nv-ext-tile).
   - Separate: the rest of mono-idc `idc/seg-materials` (TotalSegmentator table commits c9f52e558, 794113f67) needs its own cleanup and rebase.
-  - Direction (owner's view, 2026-11-30): offer this OHIF viewer to IDC for its viewer menu, since IDC's standard viewer is OHIF v3; the owner sees `~/src/idc` (niivue/idc) as a prototype. More work follows as stacked PRs, including discoveries from this viewer for the base viewer. Public hosting is not decided (this repo is private, with no Pages): ask before publishing. Nobody contacts IDC without the owner.
-- **Next action:** review/merge of #904 (rerun local Metal after any push). Then stacked PRs, as the owner chooses.
+  - Direction (agreed 2026-11-30): offer this OHIF viewer to IDC for its viewer menu; niivue/idc stays a light prototype, untouched. More work follows as stacked PRs, including discoveries from this viewer for the base viewer. Nobody contacts IDC without the owner.
+  - **Public site (2026-11-30, owner made this repo public and asked for the deploy):** https://rordenlab.github.io/ohif-niivue/ from `scripts/pages.sh` (rspack production build of the packed 373147e7b, IDC only, no study list; `gh-pages` holds one deploy commit). `e2e/idc.mjs` 8/8 in Chromium and the JPEG and JPEG 2000 slides in WebKit, on the local production build and the live site (`e2e/out/idc-pr/pages-*.jsonl`). `/ohif/niivue-viewer/idc` is HTTP 200; other OHIF routes load through `404.html` (HTTP 404). Local commits in `~/src/mono` are now allowed; pushes still need sign-off. No LICENSE file in this repo yet (owner's choice).
+- **Next action:** review/merge of #904 (rerun local Metal after any push). Redeploy after the next gated repack. Then stacked PRs, as the owner chooses.
 
 | Milestone | State | Notes |
 |---|---|---|
