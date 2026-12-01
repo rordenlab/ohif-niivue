@@ -1,8 +1,10 @@
-// Consumer installation test (M11): pack nv-ohif, install the tarball into a temp
-// app beside the viewers/ OHIF packages, generate OHIF's plugin imports from the
-// pluginConfig nv-ohif's README documents, load every mode as appInit does and
-// list its routes; tsc the packed mode declarations. Exit 1 on any missing mode/route or TS error. Run with bun (OHIF modes are TSX).
-//   MONO=~/src/mono-ohif-m11 bun scripts/consumer-check.mjs
+// Consumer installation test (M11): install the packed nv-ohif tarball that
+// data/rig-versions.txt records (never another checkout's build, nor a quick.sh
+// copy) into a temp app beside the viewers/ OHIF packages, generate OHIF's plugin
+// imports from the pluginConfig nv-ohif's README documents, load every mode as
+// appInit does and list its routes; tsc the packed mode declarations. Exit 1 on
+// any missing mode/route or TS error. Run with bun (OHIF modes are TSX).
+// MONO (default ~/src/mono-ohif) only supplies tsc and happy-dom.
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { createRequire } from 'node:module'
@@ -14,9 +16,8 @@ const run = (cmd, args, cwd) => execFileSync(cmd, args, { cwd, encoding: 'utf8' 
 
 if (process.argv[2] !== '--load') {
 const tmp = mkdtempSync(`${tmpdir()}/nv-consumer-`), app = `${tmp}/app`
-run('bunx', ['nx', 'build', 'nv-ohif', '--skip-nx-cache'], mono)
-run('bun', ['pm', 'pack', '--destination', tmp], `${mono}/packages/nv-ohif`)
-const tgz = `${tmp}/${run('ls', [tmp]).split('\n').find(f => f.endsWith('.tgz'))}`
+const tgz = /^installed \S+ +(.*\/niivue-nv-ohif-.*\.tgz)$/m.exec(readFileSync(`${rig}data/rig-versions.txt`, 'utf8'))?.[1]
+if (!tgz) throw new Error('data/rig-versions.txt records no nv-ohif tarball: run scripts/repack.sh')
 const pkgDir = `${app}/node_modules/@niivue/nv-ohif`
 mkdirSync(pkgDir, { recursive: true })
 run('tar', ['-xzf', tgz, '-C', pkgDir, '--strip-components=1'])

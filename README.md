@@ -2,13 +2,9 @@
 
 Local rig for evaluating NiiVue (`@niivue/nv-ohif`) as an OHIF viewport. It runs a real OHIF 3.14.0-beta.70 app (pinned `~/src/Viewers` commit `f4a15ef911`, as a generated worktree) with NiiVue modes as sibling routes to the cornerstone originals, against a fully offline DICOMweb mirror of OHIF's 7 public demos (6 studies). It measures parity per demo (`scorecard.md`) and drives core changes in mono/dcm2niix. State and decisions: `plan-niivue4ohif.md`.
 
-## State (2026-11-17)
+## State
 
-M0 accepted; M1-M7 in progress; M8-M11 not started (details: `plan-niivue4ohif.md` Status, Sign-off queue R1-R20).
-
-Upstream PRs on niivue/mono, stacked: #811/#812 (R2/R3), #814-#820 (R5-R11), #824-#844 (R12-R20); all open. Sign-off: R14 (#834/#835 core history API) **signed off** 2026-11-17; R15 (cancel-in-progress, same PRs) **signed off** 2026-11-17. R16-R20 (#836-#844: slides, SEG panel, RTSTRUCT, TMTV, SEG/RT hydrate) pushed, review pending. dcm2niix: R4, R10 pushed to `development`. Stack roots #824/#825 conflict with main, #827 with #824: to be merged (not rebased).
-
-M7 (4D) bundle merged locally into mono `ohif/integration` (c3ba84bf: bundle + round 20-21 audit fixes); not pushed, gate pending Chris's sign-off. Evidence: `node e2e/dynamic.mjs`.
+See **Status** in `plan-niivue4ohif.md`, its sign-off queue, and `scorecard.md`.
 
 Cadence is break-fast (plan **Test cadence**): unit tests + typecheck while working; repack, `sh e2e/batch.sh`, full `e2e/specs.sh` (`SPECS_WORKERS`, default 2) and pushes only at a signed-off gate.
 
@@ -65,7 +61,7 @@ Why: OHIF consumes packed tarballs, not symlinks (bundled duplicates break float
 
 `e2e/specs.sh [viewer] [niivue-viewer]` runs OHIF's **own Playwright specs** (`viewers/tests`, only those whose study is mirrored, 40 today) against the rig in each mode, with screenshots recorded (`OHIF_SCREENSHOTS=record`) rather than compared to cornerstone's pixels; their functional and numeric assertions still run. Results: `e2e/out/specs-<mode>.json/.log`, screenshots in `e2e/out/specs-results-<mode>/`; exits 1 on any failing spec or missing report. A pass proves the actions and assertions ran, not pixel parity (review the screenshots). NiiVue routes skip specs listed in `e2e/specs-skip.txt` (milestones not started). Latest NiiVue full run 33/50 (R20, 2026-11-17); scorecard "OHIF spec oracle" has root causes. `SPECS="A.spec.ts B.spec.ts"` limits the run.
 
-`node e2e/tmtv.mjs` checks the 4 TMTV stages hang the same panes in cs and NiiVue; `node e2e/petsuv.mjs` checks doubling weight in the petSUV panel doubles SUV in both. Each exits 1 on mismatch.
+`node e2e/tmtv.mjs` checks the 4 TMTV stages hang the same panes in cs and NiiVue; `node e2e/petsuv.mjs` checks doubling weight in the petSUV panel doubles SUV in both. Each exits 1 on mismatch. 4D evidence: `node e2e/dynamic.mjs`.
 
 `node e2e/sheet.mjs` builds `e2e/out/index.html`: cornerstone left, NiiVue right.
 
