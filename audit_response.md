@@ -38,3 +38,7 @@ External review of the working changes on e9b365a: no findings. Agents: nothing 
 - **Ignored:** friendlier errors for a pruned tarball, a missing record or a missing `MONO`. Each already exits nonzero; guards would only reword them.
 - **Ignored (older):** temp directories left behind (about 1 MB each), and the `window.config` TypeError printed while importing OHIF without its app config. The check covers declarations and mode registration, not app startup.
 - **Deferred (older):** rerunning `setup.sh` after `quick.sh` drops the `quick` line from `rig-versions.txt`. pnpm may keep the quick copy (not tested). Gate evidence uses `repack.sh`, whose versions are unique.
+
+# Response: rig audit of c4fc66d (2026-12-01)
+
+No rig findings. Its one P2 (a restored crosshair clamped to the reloaded pane) is fixed in mono #915; decisions are in that worktree's `audit_response.md`. The re-audit of the packed 1974ea160 gate had no findings.
