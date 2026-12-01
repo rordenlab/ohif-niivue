@@ -25,3 +25,7 @@ No rig change. The two mono-ohif findings (Python set_font, stale font notes) ar
 # Response: final round (mono-ohif 66b19ff72)
 
 No findings. No rig change.
+
+# Response: cinematic looks (landing, plan, rows.mjs D5-06; 2026-12-01)
+
+External review of 8d63f53: no findings. Agents on this change: nothing blocking. One optional item was accepted: D5-06 set `ct_bones_s` on volume 0 to test Specular, which a look now overrides. It uses the pane's default look instead, with the same assertions, and passes in the gate. `verify.mjs` output is now saved with its screenshots (`e2e/out/cinematic/gate/verify/`). mono's decisions: `~/src/mono-cinematic-drawing/audit_response.md`.

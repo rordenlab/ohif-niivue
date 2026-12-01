@@ -1009,6 +1009,7 @@ async function render() {
   menu.lightingStandard = await sliders() // disabled outside Cinematic
   // Lighting: ambient/diffuse/specular drive the pane's 3D Cinematic terms. A
   // few frames converge quickly, so a settled image is stable between shots.
+  // The pane's default look has the specular channel (S) that specular needs.
   const cin = id => page.evaluate(i => { const c = window.__nvOf(document.querySelector(`[data-viewportid="${i}"]`)).volumeCinematic; return [c.ambient, c.volumetricDiffuse, c.specular] }, id)
   const others = await page.evaluate(id => [...document.querySelectorAll('[data-viewportid]')].map(e => e.dataset.viewportid).filter(v => v !== id), pane)
   const before = await Promise.all(others.map(cin))
@@ -1028,12 +1029,6 @@ async function render() {
   let last = await settled()
   const lit = { stable: last.equals(await settled()) }
   for (const [k, v] of [['ambient', 1], ['diffuse', 0], ['specular', 0]]) {
-    if (k === 'specular') {
-      // NiiVue's CT colormaps carry no specular channel (S), so the scale only
-      // shows on a transfer function that has one: ct_bones plus S.
-      await page.evaluate(id => { const nv = window.__nvOf(document.querySelector(`[data-viewportid="${id}"]`)); const c = nv.addColormap('ct_bones_s', { min: 180, max: 600, R: [0, 0, 113, 255], G: [0, 0, 109, 250], B: [0, 0, 101, 245], A: [0, 0, 100, 160], I: [0, 1, 128, 255], S: [0, 0, 255, 255] }); return nv.setVolume(0, { colormap: c }) }, pane)
-      last = await settled()
-    }
     await run('setVolumeLighting', { viewportId: pane, options: { [k]: v } })
     const img = await settled()
     lit[k] = !img.equals(last)

@@ -58,6 +58,7 @@
     <button>Open in NiiVue</button>
   </form>
   <p class="lead">NiiVue links use IDC's own OHIF parameters: <code>ohif/niivue-viewer/idc?StudyInstanceUIDs=&lt;uid&gt;[&amp;SeriesInstanceUIDs=&lt;uid&gt;,&lt;uid&gt;][&amp;initialSeriesInstanceUID=&lt;SEG uid&gt;]</code>. The last opens a segmentation over its image. Volumes and segmentations load from IDC's public S3 buckets, slide tiles from its DICOMweb proxy.</p>
+  <p class="lead">For a lit 3D view of a CT or MR, point at the pane, click the icon at its upper left and choose <b>3D Cinematic</b>. Open the menu again to choose a look; with a segmentation, try <b>Labels only</b>.</p>
   <h2 data-local>Open a local study directly</h2>
   <ul data-local>
     <li><a href="ohif/niivue-viewer/ohif?StudyInstanceUIDs=1.3.12.2.1107.5.2.32.35162.30000015050317233592200000046">Local: MR brain for contour segmentation</a> (open the Contour panel, add a segmentation, draw with freehand, spline or live wire)</li>
