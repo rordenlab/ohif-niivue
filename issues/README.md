@@ -13,6 +13,7 @@ Drafts only; nothing here has been filed.
 | niivue-overlay-opacity-ramp.md | niivue/mono (core) | D2-05, D6-03 | Overlay colormap: per-entry alpha / exact opacity ramp | revise |
 | niivue-slide-edit-handles.md | niivue/mono (core) | D7-03 | NVSlide annotations: edit handles | accept |
 | niivue-windowing-parity.md | niivue/mono (core) | D6-06, C05 | Windowing drag: PT upper-bound-only mode and cornerstone gain range | split |
+| niivue-linked-crosshair-sync.md | niivue/mono (core, nv-ohif) | D6, X2 | Linked crosshair: sync rounding tolerance; first-load position | draft |
 | nv-ohif-pet-suv.md | niivue/mono (nv-ohif) | D6-05 | PET SUV: vendor quirks; reload keeps annotations | revise |
 | nv-ohif-seg-rtss-save.md | niivue/mono (nv-ohif) | D6-12, D1-11, D1-12, D4-05 | SEG/RTSS save UI, TMTV panel save, editable RT | split |
 | nv-ohif-segmentation-tool-parity.md | niivue/mono (nv-ohif) | D6-11, D1-16, D1-18, D1-19, C39 | Segmentation tools: dynamic threshold, active-only interpolation, SegmentBidirectional, SegmentLabelTool | revise |
