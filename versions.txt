@@ -1,0 +1,9 @@
+viewers f4a15ef9114e3e95fc739c1c15b76f046fd2cc25
+mono-ohif source 1974ea160 fix/linked-crosshair
+installed 4aaa4ceb6c9ce72aa1e0fcacb76c1bdde5c859e8  niivue-dcm2niix-1.4.20261105-rc.3+cf6369d.tgz
+installed 83b049115c30f3dd97c4d94caff3eecb5c5df41a  niivue-niivue-1.0.0-rc.253+1974ea160-1796158277.tgz
+installed 074151298a7872ff999f802c3fbb15807b3a9316  niivue-nv-ext-drawing-1.0.0-rc.255+1974ea160-1796158277.tgz
+installed 9328b4d3f7ab2b90bff8c4a958de89d2be781996  niivue-nv-ext-tile-1.0.0-rc.162+1974ea160-1796158277.tgz
+installed 87ef2f9ac09ca81be966f17368657b6d4de2e6a7  niivue-nv-ohif-1.0.0-rc.295+1974ea160-1796158277.tgz
+installed 9e79a321442ac6705486939b6722850de8454206  niivue-uikit-1.0.0-rc.248+1974ea160-1796158277.tgz
+node v26.13.0 pnpm 12.8.1 bun 1.4.0
