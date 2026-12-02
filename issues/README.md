@@ -7,12 +7,12 @@ Drafts only; nothing here has been filed.
 | dcm2niix-overlay-planes.md | rordenlab/dcm2niix | C38 | Carry DICOM overlay planes (60xx) through conversion | accept |
 | niivue-3d-pen-shapes.md | niivue/mono (core) | D1-15, D1-16, D1-17, D2-08, D6-11 | Drawing: 3D sphere pen and shape scissors | accept |
 | niivue-contour-segmentation.md | niivue/mono (core) | D1-21, D1-22, D1-23, C30, C31 | Contour segmentation representation and contour tool accuracy | split |
-| niivue-drag-modes-scroll-region.md | niivue/mono (core) | C13, C37 | Drag modes: slice scroll and region window | accept |
+| niivue-drag-modes-scroll-region.md | niivue/mono (core) | C13, C37 | Drag modes: slice scroll and region window | done: core `DRAG_MODE.slice`; nv-ohif maps StackScroll and WindowLevelRegion |
 | niivue-drawing-outline-style.md | niivue/mono (core) | D1-07 | Drawing: outline width and inactive-segment styling | accept |
 | niivue-magnifier.md | niivue/mono (core) | C17, C36 | Magnify glass tool | superseded |
-| niivue-overlay-opacity-ramp.md | niivue/mono (core) | D2-05, D6-03 | Overlay colormap: per-entry alpha / exact opacity ramp | revise |
+| niivue-overlay-opacity-ramp.md | niivue/mono (core) | D2-05, D6-03 | Overlay colormap: per-entry alpha / exact opacity ramp | done: core `isColormapAlphaKept`, used by nv-ohif hanging options |
 | niivue-slide-edit-handles.md | niivue/mono (core) | D7-03 | NVSlide annotations: edit handles | accept |
-| niivue-windowing-parity.md | niivue/mono (core) | D6-06, C05 | Windowing drag: PT upper-bound-only mode and cornerstone gain range | split |
+| niivue-windowing-parity.md | niivue/mono (core) | D6-06, C05 | Windowing drag: PT upper-bound-only mode and cornerstone gain range | PT part done: core `isWindowingUpperBoundOnly`; CT gain deferred |
 | niivue-linked-crosshair-sync.md | niivue/mono (core, nv-ohif) | D6, X2 | Linked crosshair: sync rounding tolerance; first-load position | draft |
 | nv-ohif-pet-suv.md | niivue/mono (nv-ohif) | D6-05 | PET SUV: vendor quirks; reload keeps annotations | revise |
 | nv-ohif-seg-rtss-save.md | niivue/mono (nv-ohif) | D6-12, D1-11, D1-12, D4-05 | SEG/RTSS save UI, TMTV panel save, editable RT | split |
